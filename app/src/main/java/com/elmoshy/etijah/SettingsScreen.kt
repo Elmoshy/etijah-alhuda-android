@@ -2,6 +2,8 @@ package com.elmoshy.etijah
 
 import android.content.Intent
 import android.media.MediaPlayer
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,9 +32,15 @@ import androidx.lifecycle.LifecycleEventObserver
 fun SettingsScreen(state: AppState) {
     val ctx = LocalContext.current
     var ignoring by remember { mutableStateOf(BatteryHelper.isIgnoring(ctx)) }
+    var exactAlarm by remember { mutableStateOf(AdhanScheduler.canSchedule(ctx)) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) ignoring = BatteryHelper.isIgnoring(ctx) }
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_RESUME) {
+                ignoring = BatteryHelper.isIgnoring(ctx)
+                exactAlarm = AdhanScheduler.canSchedule(ctx)
+            }
+        }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
@@ -58,6 +66,25 @@ fun SettingsScreen(state: AppState) {
                         if (!ignoring) Button(onClick = { BatteryHelper.request(ctx) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("تعطيل توفير البطارية") }
                         OutlinedButton(onClick = { BatteryHelper.appDetails(ctx) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("إعدادات التطبيق", color = C.Gold) }
                     }
+                }
+            }
+        }
+
+        if (!exactAlarm) item {
+            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Gold), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("المنبهات الدقيقة مقفولة", color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("فعّلها عشان الأذان يتنبه في وقته بالظبط", color = C.Dim, fontSize = 13.sp)
+                    Button(
+                        onClick = {
+                            runCatching {
+                                ctx.startActivity(
+                                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}"))
+                                )
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("تفعيل المنبهات الدقيقة") }
                 }
             }
         }
