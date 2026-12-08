@@ -57,5 +57,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("com.batoulapps.adhan:adhan:1.2.1")
     implementation("androidx.media3:media3-exoplayer:1.2.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.2.1")
     implementation("androidx.media3:media3-session:1.2.1")
 }

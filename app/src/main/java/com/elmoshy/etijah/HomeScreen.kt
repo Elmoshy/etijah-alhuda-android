@@ -30,6 +30,7 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun HomeScreen(state: AppState) {
@@ -38,23 +39,32 @@ fun HomeScreen(state: AppState) {
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
 
     val city = Cities.all[state.cityIndex]
-    val hour = now / 3_600_000L
-    val timeline = remember(state.cityIndex, hour) { PrayerEngine.timeline(city, Date(now)) }
-    val today = remember(state.cityIndex, now / 86_400_000L) { PrayerEngine.day(city, Date(now)) }
-    val next = timeline.firstOrNull { it.time.time > now }
+    val country = city.country
+    val zone = remember(country.tz) { TimeZone.getTimeZone(country.tz) }
+
+    // اليوم بيتحدد بتوقيت المدينة مش بتوقيت الجهاز
+    val today = remember(state.cityIndex, now / 60_000L) { PrayerEngine.localDate(city, Date(now)) }
+    val timeline = remember(state.cityIndex, today) { PrayerEngine.timeline(city, Date(now)) }
+    val day = remember(state.cityIndex, today) { PrayerEngine.day(city, today) }
+
+    val next = timeline.firstOrNull { it.time.time > now && state.enabled[it.index] }
     val prev = timeline.lastOrNull { it.time.time <= now }
     val remaining = if (next != null) (next.time.time - now) / 1000 else 0L
-    val progress = if (next != null && prev != null) ((now - prev.time.time).toFloat() / (next.time.time - prev.time.time)).coerceIn(0f, 1f) else 0f
-    val hm = remember { SimpleDateFormat("HH:mm", Locale.US) }
-    val dateFmt = remember { SimpleDateFormat("EEEE d MMMM", Locale("ar")) }
+    val progress = if (next != null && prev != null && next.time.time > prev.time.time)
+        ((now - prev.time.time).toFloat() / (next.time.time - prev.time.time)).coerceIn(0f, 1f) else 0f
+
+    val hm = remember(zone) { SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = zone } }
+    val dateFmt = remember(zone) { SimpleDateFormat("EEEE d MMMM", Locale("ar")).apply { timeZone = zone } }
+    val hijri = remember(country.id, state.hijriOffset, today) { Hijri.format(Date(now), country, state.hijriOffset) }
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column {
                 Text(dateFmt.format(Date(now)), color = C.Dim, fontSize = 13.sp)
+                Text(hijri, color = C.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.LocationOn, null, tint = C.Gold, modifier = Modifier.size(20.dp))
-                    Text("${city.name}، ${city.country}", color = C.Tx, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("${city.name}، ${country.name}", color = C.Tx, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -74,10 +84,11 @@ fun HomeScreen(state: AppState) {
                         String.format(Locale.US, "%02d:%02d:%02d", remaining / 3600, (remaining % 3600) / 60, remaining % 60),
                         color = C.Gold, fontSize = 34.sp, fontWeight = FontWeight.Bold
                     )
+                    Text(hm.format(next?.time ?: Date(now)), color = C.Dim, fontSize = 14.sp)
                 }
             }
         }
-        items(today) { p ->
+        items(day) { p ->
             val isNext = next != null && p.index == next.index && p.time.time == next.time.time
             val past = p.time.time <= now
             Surface(
