@@ -3,6 +3,23 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// بيانات الأذكار والسبحة بتتنزل وقت البناء من ريبو الويب (من غير ما نرفعها هنا)
+val webData = layout.buildDirectory.dir("generated/webdata")
+val fetchWebData = tasks.register("fetchWebData") {
+    val outDir = webData.get().asFile
+    outputs.dir(outDir)
+    doLast {
+        outDir.mkdirs()
+        try {
+            java.net.URL("https://raw.githubusercontent.com/Elmoshy/etijah-alhuda/main/js/adhkar_data.js").openStream().use { input ->
+                java.io.File(outDir, "adhkar_data.js").outputStream().use { out -> input.copyTo(out) }
+            }
+        } catch (e: Exception) {
+            logger.warn("adhkar_data.js download failed: " + e)
+        }
+    }
+}
+
 android {
     namespace = "com.elmoshy.etijah"
     compileSdk = 34
@@ -21,7 +38,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    sourceSets { getByName("main") { assets.srcDir(webData.get().asFile) } }
 }
+
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(fetchWebData) }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
@@ -33,4 +53,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("com.batoulapps.adhan:adhan:1.2.1")
+    implementation("androidx.media3:media3-exoplayer:1.2.1")
+    implementation("androidx.media3:media3-session:1.2.1")
 }
