@@ -1,9 +1,9 @@
 package com.elmoshy.etijah
 
 import android.icu.util.IslamicCalendar
+import android.icu.util.TimeZone
 import android.icu.util.ULocale
 import java.util.Date
-import java.util.TimeZone
 
 /** التاريخ الهجري حسب تقويم الدولة + تعديل يدوي بسيط (±يومين) */
 object Hijri {
