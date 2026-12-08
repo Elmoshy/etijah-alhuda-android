@@ -24,8 +24,36 @@ jobs:
         with:
           gradle-version: 8.5
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --console=plain > build.log 2>&1
+      - name: Prepare release signing (if configured)
+        env:
+          ETJ_SIGNING_CONFIG: ${{ secrets.ETJ_SIGNING_CONFIG }}
+        run: |
+          if [ -n "$ETJ_SIGNING_CONFIG" ]; then
+            python3 - <<'PY'
+          import base64, json, os
+          from pathlib import Path
+          cfg = json.loads(os.environ["ETJ_SIGNING_CONFIG"])
+          keystore = Path("etijah-release.keystore").resolve()
+          keystore.write_bytes(base64.b64decode(cfg["keystore_b64"]))
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
+              fh.write("ETJ_KEYSTORE_PATH=" + str(keystore) + "\n")
+              fh.write("ETJ_PASSWORD=" + cfg["store_password"] + "\n")
+              fh.write("ETJ_ALIAS=" + cfg["key_alias"] + "\n")
+              fh.write("ETJ_KEY_PASSWORD=" + cfg["key_password"] + "\n")
+          PY
+          else
+            echo "No signing secret configured; building a debug APK."
+          fi
+
+      - name: Build APK
+        env:
+          ETJ_SIGNING_CONFIG: ${{ secrets.ETJ_SIGNING_CONFIG }}
+        run: |
+          if [ -n "$ETJ_SIGNING_CONFIG" ]; then
+            gradle assembleRelease --no-daemon --console=plain > build.log 2>&1
+          else
+            gradle assembleDebug --no-daemon --console=plain > build.log 2>&1
+          fi
 
       - name: Report failure as an issue
         if: failure()
@@ -36,7 +64,14 @@ jobs:
           gh issue create --title "Build failed (run ${{ github.run_number }})" --body-file body.md || true
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk etijah-alhuda.apk
+        env:
+          ETJ_SIGNING_CONFIG: ${{ secrets.ETJ_SIGNING_CONFIG }}
+        run: |
+          if [ -n "$ETJ_SIGNING_CONFIG" ]; then
+            cp app/build/outputs/apk/release/app-release.apk etijah-alhuda.apk
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk etijah-alhuda.apk
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

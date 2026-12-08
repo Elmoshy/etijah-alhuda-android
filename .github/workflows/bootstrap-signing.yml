@@ -1,0 +1,50 @@
+name: Bootstrap signing identity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-signing-identity:
+    name: Generate one-time signing configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Generate a persistent PKCS12 keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          STORE_PASSWORD="$(openssl rand -hex 24)"
+          KEY_PASSWORD="$STORE_PASSWORD"
+          ALIAS="EtijahRelease"
+          keytool -genkeypair -v \
+            -keystore etijah-release.keystore \
+            -storetype PKCS12 \
+            -storepass "$STORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            -alias "$ALIAS" \
+            -dname "CN=Etijah Al-Huda" \
+            -keyalg RSA -keysize 3072 -validity 7300
+          KEY_ALIAS="$ALIAS"
+          KEYSTORE_B64="$(base64 -w 0 etijah-release.keystore)"
+          export STORE_PASSWORD KEY_PASSWORD KEY_ALIAS KEYSTORE_B64
+          python3 - <<'PY'
+          import json, os
+          config = {
+              "keystore_b64": os.environ["KEYSTORE_B64"],
+              "store_password": os.environ["STORE_PASSWORD"],
+              "key_alias": os.environ["KEY_ALIAS"],
+              "key_password": os.environ["KEY_PASSWORD"]
+          }
+          with open("ETJ_SIGNING_CONFIG.json", "w", encoding="utf-8") as f:
+              json.dump(config, f, separators=(",", ":"))
+          PY
+      - name: Upload one-time secret file
+        uses: actions/upload-artifact@v4
+        with:
+          name: etj-signing-config-once
+          path: ETJ_SIGNING_CONFIG.json
+          if-no-files-found: error
+          retention-days: 1

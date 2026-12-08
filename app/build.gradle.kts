@@ -42,6 +42,23 @@ android {
     kotlinOptions { jvmTarget = "17" }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     sourceSets { getByName("main") { assets.srcDir(webData.get().asFile) } }
+    signingConfigs {
+        create("release") {
+            val ks = System.getenv("ETJ_KEYSTORE_PATH")
+            if (ks != null) {
+                storeFile = file(ks)
+                storePassword = System.getenv("ETJ_PASSWORD")
+                keyAlias = System.getenv("ETJ_ALIAS")
+                keyPassword = System.getenv("ETJ_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
 }
 
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(fetchWebData) }
