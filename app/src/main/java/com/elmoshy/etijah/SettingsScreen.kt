@@ -51,6 +51,7 @@ fun SettingsScreen(state: AppState) {
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     DisposableEffect(Unit) { onDispose { player?.release() } }
     var cityMenu by remember { mutableStateOf(false) }
+    var cityQuery by remember { mutableStateOf("") }
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("إعدادات الأذان", color = C.Tx, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
@@ -93,13 +94,94 @@ fun SettingsScreen(state: AppState) {
         }
 
         item {
-            Box {
-                OutlinedButton(onClick = { cityMenu = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text("المدينة: ${Cities.all[state.cityIndex].name}", color = C.Tx, fontSize = 16.sp)
+            OutlinedButton(onClick = { cityMenu = true; cityQuery = "" }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text("المدينة: ${Cities.all[state.cityIndex].name} — ${Cities.all[state.cityIndex].country.name}", color = C.Tx, fontSize = 16.sp)
+            }
+            if (cityMenu) {
+                AlertDialog(
+                    onDismissRequest = { cityMenu = false },
+                    confirmButton = { TextButton(onClick = { cityMenu = false }) { Text("إغلاق", color = C.Gold) } },
+                    containerColor = C.S1,
+                    title = { Text("اختر المدينة", color = C.Tx) },
+                    text = {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+                            OutlinedTextField(
+                                value = cityQuery, onValueChange = { cityQuery = it },
+                                placeholder = { Text("ابحث عن مدينة أو دولة", color = C.Dim) },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = C.Tx, unfocusedTextColor = C.Tx,
+                                    focusedBorderColor = C.Gold, unfocusedBorderColor = Color(0x20FFFFFF)
+                                ),
+                                singleLine = true
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            val filtered = Cities.all.withIndex().filter { (_, c) ->
+                                cityQuery.isBlank() || c.name.contains(cityQuery.trim()) || c.country.name.contains(cityQuery.trim())
+                            }
+                            LazyColumn {
+                                items(filtered) { (i, c) ->
+                                    val selected = i == state.cityIndex
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .clickable { state.selectCity(i); cityMenu = false; AdhanScheduler.scheduleNext(ctx) }
+                                            .padding(vertical = 12.dp, horizontal = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "${c.name} — ${c.country.name}",
+                                            color = if (selected) C.Gold else C.Tx, fontSize = 16.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = C.Gold, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                )
+            }
+        }
+
+        item {
+            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("تذكير قبل الصلاة", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("إشعار بيوصلك قبل الأذان بالدقائق اللي تختارها", color = C.Dim, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(0 to "مقفول", 5 to "5د", 10 to "10د", 15 to "15د", 20 to "20د").forEach { (v, label) ->
+                            val on = state.reminderMinutes == v
+                            Button(
+                                onClick = { state.setReminder(v); AdhanScheduler.scheduleNext(ctx) },
+                                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (on) C.Gold else C.S2, contentColor = if (on) C.OnGold else C.Dim)
+                            ) { Text(label, fontSize = 13.sp) }
+                        }
+                    }
                 }
-                DropdownMenu(expanded = cityMenu, onDismissRequest = { cityMenu = false }) {
-                    Cities.all.forEachIndexed { i, c ->
-                        DropdownMenuItem(text = { Text("${c.name} — ${c.country.name}") }, onClick = { state.selectCity(i); cityMenu = false; AdhanScheduler.scheduleNext(ctx) })
+            }
+        }
+
+        item {
+            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("إزاحة المواقيت (دقائق)", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("زوّد أو قلّل وقت كل صلاة عن الحساب لو مدينتك بتفرق بدقايق", color = C.Dim, fontSize = 13.sp)
+                    PrayerEngine.prayerNames.forEachIndexed { i, name ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, color = C.Tx, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { state.adjustOffset(i, -1); AdhanScheduler.scheduleNext(ctx) }) {
+                                Icon(Icons.Rounded.Remove, "دقيقة أقل", tint = C.Gold)
+                            }
+                            Text(
+                                if (state.offsets[i] > 0) "+${state.offsets[i]}" else "${state.offsets[i]}",
+                                color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                            )
+                            IconButton(onClick = { state.adjustOffset(i, 1); AdhanScheduler.scheduleNext(ctx) }) {
+                                Icon(Icons.Rounded.Add, "دقيقة أكثر", tint = C.Gold)
+                            }
+                        }
                     }
                 }
             }

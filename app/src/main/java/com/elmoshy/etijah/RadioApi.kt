@@ -62,40 +62,60 @@ object RadioApi {
             url.contains("base44.app") || url.contains("/files/mp/public") ||
             name.startsWith("_") || name.contains("MX2", ignoreCase = true)
 
+    private fun parseList(arr: JSONArray, limit: Int): List<Station> {
+        val out = LinkedHashMap<String, Station>()
+        for (i in 0 until arr.length()) {
+            if (out.size >= limit) break
+            val o = arr.getJSONObject(i)
+            val name = o.optString("name").trim()
+            val url = cleanUrl(o.optString("url_resolved").ifBlank { o.optString("url") })
+            if (junk(name, url)) continue
+            if (o.optInt("lastcheckok", 1) == 0) continue
+            if (out.containsKey(key(name))) continue
+            val br = o.optInt("bitrate")
+            val cc = o.optString("countrycode")
+            val info = listOf(o.optString("codec"), if (br > 0) "${br}k" else "", cc)
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            out[key(name)] = Station(name, url, info)
+        }
+        return out.values.toList()
+    }
+
     /**
-     * توب 5 للإذاعات في الدولة، بدمج المصدرين:
-     * الترتيب من Radio Browser (الأكثر استماعًا)، والقائمة المحلية بتكمّل الناقص.
+     * إذاعات الدولة من Radio Browser مرتبة بالأكثر استماعًا (limit قابل للزيادة)،
+     * والقائمة المحلية بتكمّل الناقص عند قلة النتايج.
      */
-    fun top(country: Country, limit: Int = 5): List<Station> {
+    fun stations(country: Country, limit: Int = 30): List<Station> {
         val out = LinkedHashMap<String, Station>()
         try {
             val path = "/json/stations/bycountrycodeexact/${country.code}" +
-                "?hidebroken=true&order=clickcount&reverse=true&limit=25"
-            val arr = JSONArray(browse(path))
-            for (i in 0 until arr.length()) {
-                if (out.size >= limit) break
-                val o = arr.getJSONObject(i)
-                val name = o.optString("name").trim()
-                val url = cleanUrl(o.optString("url_resolved").ifBlank { o.optString("url") })
-                if (junk(name, url)) continue
-                if (o.optInt("lastcheckok", 1) == 0) continue
-                if (out.containsKey(key(name))) continue
-                val br = o.optInt("bitrate")
-                val info = listOf(o.optString("codec"), if (br > 0) "${br}k" else "")
-                    .filter { it.isNotBlank() }.joinToString(" · ")
-                out[key(name)] = Station(name, url, info)
-            }
+                "?hidebroken=true&order=clickcount&reverse=true&limit=${limit * 3}"
+            for (s in parseList(JSONArray(browse(path)), limit)) out[key(s.name)] = s
         } catch (e: Exception) {
             // نتجاهل ونكمل بالقائمة الاحتياطية
         }
-        if (out.size < limit) {
+        if (out.size < 5) {
             for (s in curated(country)) {
-                if (out.size >= limit) break
                 if (out.containsKey(key(s.name))) continue
                 out[key(s.name)] = s
             }
         }
-        return out.values.toList()
+        return out.values.take(limit)
+    }
+
+    /** توب 5 (اختصار) */
+    fun top(country: Country, limit: Int = 5): List<Station> = stations(country, limit)
+
+    /** بحث حر في كل الإذاعات بالاسم */
+    fun search(query: String, limit: Int = 40): List<Station> {
+        if (query.isBlank()) return emptyList()
+        return try {
+            val enc = java.net.URLEncoder.encode(query.trim(), "UTF-8")
+            val path = "/json/stations/search?name=$enc&hidebroken=true&order=clickcount&reverse=true&limit=${limit * 2}"
+            parseList(JSONArray(browse(path)), limit)
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 
     /** إذاعات مضمونة لكل دولة (اتأكدنا منها من Radio Browser) */

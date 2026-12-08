@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
@@ -54,10 +57,17 @@ fun EtijahApp() {
         containerColor = C.Bg,
         bottomBar = {
             NavigationBar(containerColor = C.S1) {
-                listOf(Icons.Rounded.Home to "الرئيسية", Icons.Rounded.Radio to "الراديو", Icons.Rounded.Settings to "الأذان").forEachIndexed { i, (icon, label) ->
+                listOf(
+                    Icons.Rounded.Home to "الرئيسية",
+                    Icons.Rounded.MenuBook to "القرآن",
+                    Icons.Rounded.Favorite to "الأذكار",
+                    Icons.Rounded.Radio to "الراديو",
+                    Icons.Rounded.Explore to "أدوات",
+                    Icons.Rounded.Settings to "الإعدادات"
+                ).forEachIndexed { i, (icon, label) ->
                     NavigationBarItem(
                         selected = tab == i, onClick = { tab = i },
-                        icon = { Icon(icon, label) }, label = { Text(label, fontSize = 12.sp) },
+                        icon = { Icon(icon, label) }, label = { Text(label, fontSize = 11.sp, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = C.Gold, selectedTextColor = C.Gold, indicatorColor = C.S2,
                             unselectedIconColor = C.Dim, unselectedTextColor = C.Dim
@@ -69,8 +79,11 @@ fun EtijahApp() {
     ) { pad: PaddingValues ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
-                0 -> HomeScreen(state)
-                1 -> RadioScreen()
+                0 -> HomeScreen(state) { tab = 2 }
+                1 -> QuranScreen(state)
+                2 -> DhikrScreen()
+                3 -> RadioScreen(state)
+                4 -> ToolsScreen(state)
                 else -> SettingsScreen(state)
             }
         }
