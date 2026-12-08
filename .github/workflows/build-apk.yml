@@ -33,6 +33,8 @@ jobs:
           import base64, json, os
           from pathlib import Path
           cfg = json.loads(os.environ["ETJ_SIGNING_CONFIG"])
+          print("::add-mask::" + cfg["store_password"])
+          print("::add-mask::" + cfg["key_password"])
           keystore = Path("etijah-release.keystore").resolve()
           keystore.write_bytes(base64.b64decode(cfg["keystore_b64"]))
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:

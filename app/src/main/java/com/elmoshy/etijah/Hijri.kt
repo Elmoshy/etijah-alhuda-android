@@ -13,7 +13,7 @@ object Hijri {
     )
 
     fun format(date: Date, country: Country, offsetDays: Int = 0): String {
-        val cal = IslamicCalendar(TimeZone.getTimeZone(country.tz), ULocale("ar"))
+        val cal = IslamicCalendar(TimeZone.getTimeZone(country.tz), ULocale.forLanguageTag("ar"))
         cal.calculationType = country.hijri
         cal.time = date
         if (offsetDays != 0) cal.add(IslamicCalendar.DATE, offsetDays)
