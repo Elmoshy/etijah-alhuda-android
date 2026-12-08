@@ -11,9 +11,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import java.util.Date
 
 @Composable
 fun SettingsScreen(state: AppState) {
@@ -96,7 +99,29 @@ fun SettingsScreen(state: AppState) {
                 }
                 DropdownMenu(expanded = cityMenu, onDismissRequest = { cityMenu = false }) {
                     Cities.all.forEachIndexed { i, c ->
-                        DropdownMenuItem(text = { Text("${c.name} — ${c.country}") }, onClick = { state.selectCity(i); cityMenu = false; AdhanScheduler.scheduleNext(ctx) })
+                        DropdownMenuItem(text = { Text("${c.name} — ${c.country.name}") }, onClick = { state.selectCity(i); cityMenu = false; AdhanScheduler.scheduleNext(ctx) })
+                    }
+                }
+            }
+        }
+
+        item {
+            val country = Cities.all[state.cityIndex].country
+            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("الحساب والتقويم", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    InfoRow("طريقة المواقيت", country.methodName)
+                    InfoRow("التقويم الهجري", country.hijriName)
+                    InfoRow("تاريخ اليوم", Hijri.format(Date(), country, state.hijriOffset))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("تعديل التاريخ", color = C.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { state.adjustHijri(-1) }, enabled = state.hijriOffset > -2) {
+                            Icon(Icons.Rounded.Remove, "يوم أقل", tint = C.Gold)
+                        }
+                        Text(if (state.hijriOffset > 0) "+${state.hijriOffset}" else "${state.hijriOffset}", color = C.Tx, fontSize = 15.sp)
+                        IconButton(onClick = { state.adjustHijri(1) }, enabled = state.hijriOffset < 2) {
+                            Icon(Icons.Rounded.Add, "يوم أكثر", tint = C.Gold)
+                        }
                     }
                 }
             }
@@ -144,5 +169,13 @@ fun SettingsScreen(state: AppState) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
             ) { Text("اختبار الأذان", fontSize = 16.sp) }
         }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = C.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(value, color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }

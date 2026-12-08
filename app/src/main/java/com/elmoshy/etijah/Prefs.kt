@@ -15,6 +15,12 @@ class Prefs(ctx: Context) {
     var voice: String
         get() = sp.getString("voice", "eg1") ?: "eg1"
         set(v) = sp.edit().putString("voice", v).apply()
+
+    /** تعديل التاريخ الهجري ±يومين لو تقويم الدولة اختلف */
+    var hijriOffset: Int
+        get() = sp.getInt("hijriOffset", 0).coerceIn(-2, 2)
+        set(v) = sp.edit().putInt("hijriOffset", v.coerceIn(-2, 2)).apply()
+
     fun enabled(i: Int) = sp.getBoolean("en$i", true)
     fun setEnabled(i: Int, v: Boolean) = sp.edit().putBoolean("en$i", v).apply()
 }
@@ -25,9 +31,15 @@ class AppState(private val prefs: Prefs) {
         private set
     var voice by mutableStateOf(prefs.voice)
         private set
+    var hijriOffset by mutableIntStateOf(prefs.hijriOffset)
+        private set
     val enabled = mutableStateListOf(*Array(5) { prefs.enabled(it) })
 
     fun selectCity(i: Int) { cityIndex = i; prefs.cityIndex = i }
     fun selectVoice(id: String) { voice = id; prefs.voice = id }
     fun toggle(i: Int) { enabled[i] = !enabled[i]; prefs.setEnabled(i, enabled[i]) }
+    fun adjustHijri(delta: Int) {
+        hijriOffset = (hijriOffset + delta).coerceIn(-2, 2)
+        prefs.hijriOffset = hijriOffset
+    }
 }
