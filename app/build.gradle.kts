@@ -61,7 +61,7 @@ android {
     }
 }
 
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(fetchWebData) }
+tasks.matching { (it.name.startsWith("merge") && it.name.endsWith("Assets")) || it.name.contains("lint", ignoreCase = true) }.configureEach { dependsOn(fetchWebData) }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
