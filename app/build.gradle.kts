@@ -1,3 +1,6 @@
+import java.io.File
+import java.net.URL
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,8 +14,8 @@ val fetchWebData = tasks.register("fetchWebData") {
     doLast {
         outDir.mkdirs()
         try {
-            java.net.URL("https://raw.githubusercontent.com/Elmoshy/etijah-alhuda/main/js/adhkar_data.js").openStream().use { input ->
-                java.io.File(outDir, "adhkar_data.js").outputStream().use { out -> input.copyTo(out) }
+            URL("https://raw.githubusercontent.com/Elmoshy/etijah-alhuda/main/js/adhkar_data.js").openStream().use { input ->
+                File(outDir, "adhkar_data.js").outputStream().use { out -> input.copyTo(out) }
             }
         } catch (e: Exception) {
             logger.warn("adhkar_data.js download failed: " + e)

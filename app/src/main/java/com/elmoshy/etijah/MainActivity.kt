@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -71,7 +70,7 @@ fun EtijahApp() {
         Box(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
                 0 -> HomeScreen(state)
-                1 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("الراديو — المرحلة الجاية", color = C.Dim) }
+                1 -> RadioScreen()
                 else -> SettingsScreen(state)
             }
         }
