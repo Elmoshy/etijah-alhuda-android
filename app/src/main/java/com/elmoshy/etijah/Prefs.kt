@@ -101,8 +101,8 @@ class AppState(private val prefs: Prefs) {
         prefs.setOffset(i, offsets[i])
     }
     fun setReminder(minutes: Int) { reminderMinutes = minutes; prefs.reminderMinutes = minutes }
-    fun setQuranFontSize(v: Int) { quranFontSize = v.coerceIn(16, 48); prefs.quranFontSize = quranFontSize }
-    fun setQuranBookmark(v: String) { quranBookmark = v; prefs.quranBookmark = v }
+    fun applyQuranFontSize(v: Int) { quranFontSize = v.coerceIn(16, 48); prefs.quranFontSize = quranFontSize }
+    fun applyQuranBookmark(v: String) { quranBookmark = v; prefs.quranBookmark = v }
     fun toggleFavorite(s: Station) {
         val idx = favorites.indexOfFirst { it.url == s.url }
         if (idx >= 0) favorites.removeAt(idx) else favorites.add(0, s)

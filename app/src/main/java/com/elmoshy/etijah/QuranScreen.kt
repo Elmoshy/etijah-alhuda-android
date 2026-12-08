@@ -177,10 +177,10 @@ private fun SurahReader(state: AppState, surahN: Int, onBack: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Text("سورة ${meta?.name ?: surahN}", color = C.Tx, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { state.setQuranFontSize(state.quranFontSize - 2) }) {
+            IconButton(onClick = { state.applyQuranFontSize(state.quranFontSize - 2) }) {
                 Icon(Icons.Rounded.Remove, "تصغير الخط", tint = C.Gold)
             }
-            IconButton(onClick = { state.setQuranFontSize(state.quranFontSize + 2) }) {
+            IconButton(onClick = { state.applyQuranFontSize(state.quranFontSize + 2) }) {
                 Icon(Icons.Rounded.Add, "تكبير الخط", tint = C.Gold)
             }
         }
@@ -226,7 +226,7 @@ private fun SurahReader(state: AppState, surahN: Int, onBack: () -> Unit) {
                                     Spacer(Modifier.height(6.dp))
                                     Text("﴿ $num ﴾", color = C.Gold, fontSize = 13.sp)
                                 }
-                                IconButton(onClick = { state.setQuranBookmark(if (isBookmarked) "" else key) }) {
+                                IconButton(onClick = { state.applyQuranBookmark(if (isBookmarked) "" else key) }) {
                                     Icon(
                                         if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                                         contentDescription = "علامة مرجعية",
