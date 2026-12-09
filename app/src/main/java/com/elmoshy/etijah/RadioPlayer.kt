@@ -1,6 +1,7 @@
 ﻿package com.elmoshy.etijah
 
 import android.content.ComponentName
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -19,35 +20,84 @@ import androidx.media3.session.SessionToken
 const val RADIO_URL = "https://stream.radiojar.com/8s5u5tpdtwzuv"
 const val RADIO_NAME = "إذاعة القرآن الكريم من القاهرة"
 
-class RadioState {
+/**
+ * مشغّل واحد للتطبيق: إذاعة القرآن الكريم من القاهرة + تلاوات المصحف،
+ * على نفس خدمة الخلفية (RadioService) عشان ميتنافسش مشغّلان على الصوت.
+ */
+class PlayerHub {
     var playing by mutableStateOf(false)
     var buffering by mutableStateOf(false)
+    var mediaId by mutableStateOf("")
     var controller: MediaController? = null
+    var onEnded: (() -> Unit)? = null
+    var onError: ((PlaybackException) -> Unit)? = null
 
-    fun toggle() {
+    val radioPlaying: Boolean get() = playing && mediaId == "radio"
+
+    private fun item(id: String, uri: Uri, title: String, artist: String) =
+        MediaItem.Builder().setMediaId(id).setUri(uri)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).build()).build()
+
+    private fun start(i: MediaItem) {
+        val c = controller ?: return
+        c.setMediaItem(i)
+        c.prepare()
+        c.playWhenReady = true
+        c.play()
+        mediaId = i.mediaId
+    }
+
+    fun toggleRadio() {
+        val c = controller ?: return
+        if (c.currentMediaItem?.mediaId == "radio") {
+            if (c.isPlaying || c.playWhenReady) {
+                c.pause()
+                c.playWhenReady = false
+            } else {
+                c.playWhenReady = true
+                c.play()
+            }
+        } else {
+            start(item("radio", Uri.parse(RADIO_URL), RADIO_NAME, "الإذاعة المصرية"))
+        }
+    }
+
+    fun toggle() = toggleRadio()
+
+    fun playSurah(uri: Uri, id: String, title: String, artist: String) = start(item(id, uri, title, artist))
+
+    fun togglePlay() {
         val c = controller ?: return
         if (c.isPlaying || c.playWhenReady) {
             c.pause()
             c.playWhenReady = false
-            return
+        } else {
+            c.playWhenReady = true
+            c.play()
         }
-        if (c.mediaItemCount == 0 || c.currentMediaItem?.localConfiguration?.uri?.toString() != RADIO_URL) {
-            c.setMediaItem(
-                MediaItem.Builder().setUri(RADIO_URL)
-                    .setMediaMetadata(MediaMetadata.Builder().setTitle(RADIO_NAME).setArtist("الإذاعة المصرية").build())
-                    .build()
-            )
-            c.prepare()
-        }
-        c.playWhenReady = true
-        c.play()
+    }
+
+    fun stop() {
+        val c = controller ?: return
+        c.stop()
+        c.clearMediaItems()
+        mediaId = ""
+        playing = false
+        buffering = false
+    }
+
+    fun stopQuran() {
+        if (mediaId.startsWith("quran:")) stop()
     }
 }
 
+/** الاسم القديم، للتوافق مع أي كود بيستخدم النوع السابق. */
+typealias RadioState = PlayerHub
+
 @Composable
-fun rememberRadio(): RadioState {
+fun rememberHub(): PlayerHub {
     val ctx = LocalContext.current
-    val s = remember { RadioState() }
+    val s = remember { PlayerHub() }
     DisposableEffect(Unit) {
         val token = SessionToken(ctx, ComponentName(ctx, RadioService::class.java))
         val future = MediaController.Builder(ctx, token).buildAsync()
@@ -57,20 +107,30 @@ fun rememberRadio(): RadioState {
                 val c = future.get()
                 c.addListener(object : Player.Listener {
                     override fun onIsPlayingChanged(isPlaying: Boolean) { s.playing = isPlaying }
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        s.mediaId = mediaItem?.mediaId ?: ""
+                    }
                     override fun onPlaybackStateChanged(state: Int) {
                         s.buffering = state == Player.STATE_BUFFERING
+                        if (state == Player.STATE_ENDED) s.onEnded?.invoke()
                     }
                     override fun onPlayerError(error: PlaybackException) {
-                        // try to recover
-                        runCatching {
-                            c.seekToDefaultPosition()
-                            c.prepare()
-                            c.playWhenReady = true
+                        s.buffering = false
+                        s.playing = false
+                        if (s.mediaId == "radio") {
+                            // البث المباشر: حاول استعادة الاتصال فورًا
+                            runCatching {
+                                c.prepare()
+                                c.playWhenReady = true
+                            }
+                        } else {
+                            s.onError?.invoke(error)
                         }
                     }
                 })
                 s.playing = c.isPlaying
                 s.buffering = c.playbackState == Player.STATE_BUFFERING
+                s.mediaId = c.currentMediaItem?.mediaId ?: ""
                 s.controller = c
             } catch (_: Exception) { }
         }, ContextCompat.getMainExecutor(ctx))
@@ -78,3 +138,6 @@ fun rememberRadio(): RadioState {
     }
     return s
 }
+
+@Composable
+fun rememberRadio(): PlayerHub = rememberHub()

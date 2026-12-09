@@ -76,7 +76,7 @@ fun EtijahApp() {
     val ctx = LocalContext.current
     val state = remember { AppState(Prefs(ctx), ctx) }
     var tab by remember { mutableIntStateOf(0) }
-    val radio = rememberRadio()
+    val hub = rememberHub()
 
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -110,21 +110,21 @@ fun EtijahApp() {
             floatingActionButton = {
                 if (tab == 0) {
                     FloatingActionButton(
-                        onClick = { radio.toggle() },
+                        onClick = { hub.toggleRadio() },
                         containerColor = C.Gold,
                         contentColor = C.OnGold,
                         shape = CircleShape,
                         modifier = Modifier.size(64.dp)
                     ) {
                         Icon(
-                            if (radio.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (radio.playing) "إيقاف إذاعة القرآن الكريم" else "تشغيل إذاعة القرآن الكريم",
+                            if (hub.radioPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (hub.radioPlaying) "إيقاف إذاعة القرآن الكريم" else "تشغيل إذاعة القرآن الكريم",
                             modifier = Modifier.size(32.dp)
                         )
                     }
                 }
             },
-            floatingActionButtonPosition = FabPosition.Start,
+            floatingActionButtonPosition = FabPosition.End, // في RTL = أقصى اليسار فعليًا
             bottomBar = {
                 NavigationBar(containerColor = C.S1) {
                     listOf(
@@ -148,7 +148,7 @@ fun EtijahApp() {
             Box(Modifier.fillMaxSize().padding(pad)) {
                 when (tab) {
                     0 -> HomeScreen(state)
-                    1 -> QuranScreen(state)
+                    1 -> QuranScreen(state, hub)
                     2 -> DhikrScreen()
                     else -> MoreScreen(state)
                 }

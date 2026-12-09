@@ -3,7 +3,6 @@ package com.elmoshy.etijah
 import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Context
-import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -77,7 +76,7 @@ private fun fetchSurahText(ctx: Context, n: Int): List<Pair<Int, String>> {
 }
 
 @Composable
-fun QuranScreen(state: AppState) {
+fun QuranScreen(state: AppState, hub: PlayerHub) {
     val ctx = LocalContext.current
     var mode by remember { mutableIntStateOf(0) } // 0 سور, 1 قراءة, 2 تلاوة
     var openSurah by remember { mutableStateOf<Int?>(state.lastSurah.takeIf { it > 0 }) }
@@ -149,7 +148,7 @@ fun QuranScreen(state: AppState) {
                     }
                 }
             }
-            else -> QuranAudio(state)
+            else -> QuranAudio(state, hub)
         }
     }
 }
@@ -160,10 +159,11 @@ private fun SurahReader(state: AppState, surahN: Int, startAt: Int, onBack: () -
     var ayahs by remember(surahN) { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
     var error by remember(surahN) { mutableStateOf(false) }
     var loading by remember(surahN) { mutableStateOf(true) }
+    var retry by remember(surahN) { mutableIntStateOf(0) }
     val meta = QuranData.surahs.firstOrNull { it.n == surahN }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(surahN) {
+    LaunchedEffect(surahN, retry) {
         loading = true; error = false
         try {
             ayahs = withContext(Dispatchers.IO) { fetchSurahText(ctx, surahN) }
@@ -187,7 +187,7 @@ private fun SurahReader(state: AppState, surahN: Int, startAt: Int, onBack: () -
                 loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = C.Gold)
                 error -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("تعذر تحميل السورة. تحقق من الاتصال بالإنترنت.", color = C.Dim, modifier = Modifier.padding(20.dp), textAlign = TextAlign.Center)
-                    OutlinedButton(onClick = { loading = true; error = false }) { Text("إعادة المحاولة", color = C.Gold) }
+                    OutlinedButton(onClick = { loading = true; error = false; retry++ }) { Text("إعادة المحاولة", color = C.Gold) }
                 }
                 else -> LazyColumn(state = listState, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     item {
@@ -217,39 +217,41 @@ private fun SurahReader(state: AppState, surahN: Int, startAt: Int, onBack: () -
 }
 
 @Composable
-private fun QuranAudio(state: AppState) {
+private fun QuranAudio(state: AppState, hub: PlayerHub) {
     val ctx = LocalContext.current
     val prefs = remember { Prefs(ctx) }
     var reciter by remember { mutableStateOf(reciters.firstOrNull { it.id == prefs.quranReciter } ?: reciters[0]) }
     var query by remember { mutableStateOf("") }
-    var playingN by remember { mutableStateOf<Int?>(null) }
-    var loadingN by remember { mutableStateOf<Int?>(null) }
     var playError by remember { mutableStateOf<String?>(null) }
-    var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var downloadTarget by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
 
-    DisposableEffect(Unit) { onDispose { player?.release(); player = null } }
+    // السورة الحالية مستمدة من الـ Hub المشترك مع الإذاعة (تستمر بعد مغادرة التبويب)
+    val playingN: Int? = if (hub.mediaId.startsWith("quran:")) hub.mediaId.substringAfterLast(":").toIntOrNull() else null
+    fun quranId(n: Int) = "quran:${reciter.id}:$n"
+
+    DisposableEffect(Unit) {
+        onDispose {
+            hub.onEnded = null
+            hub.onError = null
+        }
+    }
 
     fun play(n: Int) {
-        playError = null; loadingN = n; playingN = n
-        try {
-            player?.release()
-            val mp = MediaPlayer()
-            player = mp
-            val local = localAudioFile(ctx, reciter.id, n)
-            if (local.exists()) mp.setDataSource(local.absolutePath) else mp.setDataSource(audioUrl(reciter, n))
-            mp.setOnPreparedListener { loadingN = null; runCatching { it.start() }.onFailure { playError = "تعذر تشغيل التلاوة"; loadingN = null } }
-            mp.setOnCompletionListener {
-                // next surah
-                val next = n + 1
-                if (next <= 114) play(next) else { playingN = null; loadingN = null }
-            }
-            mp.setOnErrorListener { _, _, _ -> playError = "تعذر تشغيل التلاوة. تحقق من الاتصال."; loadingN = null; playingN = null; true }
-            mp.prepareAsync()
-        } catch (_: Exception) { playError = "تعذر تشغيل التلاوة."; loadingN = null }
+        playError = null
+        val local = localAudioFile(ctx, reciter.id, n)
+        val uri = if (local.exists()) Uri.fromFile(local) else Uri.parse(audioUrl(reciter, n))
+        val sName = QuranData.surahs.getOrNull(n - 1)?.name ?: "$n"
+        hub.onEnded = { if (n < 114) play(n + 1) else hub.mediaId = "" }
+        hub.onError = { playError = "تعذر تشغيل التلاوة. تحقق من الاتصال." }
+        hub.playSurah(uri, quranId(n), "سورة $sName", reciter.name)
+        state.saveLastRead(n, if (state.lastSurah == n) state.lastAyah else 1)
     }
-    fun stop() { try { player?.stop() } catch (_: Exception) { }; player?.release(); player = null; playingN = null; loadingN = null }
+    fun stop() {
+        hub.onEnded = null
+        hub.onError = null
+        hub.stop()
+    }
 
     fun saveToApp(n: Int) {
         val target = localAudioFile(ctx, reciter.id, n)
@@ -329,7 +331,7 @@ private fun QuranAudio(state: AppState) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             reciters.forEach { r ->
                 val on = r.id == reciter.id
-                Button(onClick = { reciter = r; prefs.quranReciter = r.id; stop() }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                Button(onClick = { reciter = r; prefs.quranReciter = r.id; playError = null; hub.onEnded = null; hub.onError = null; hub.stopQuran() }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = if (on) C.Gold else C.S1, contentColor = if (on) C.OnGold else C.Dim)) {
                     Text(r.name.split(" ").take(2).joinToString(" "), fontSize = 11.sp, maxLines = 1)
@@ -343,13 +345,13 @@ private fun QuranAudio(state: AppState) {
         LazyColumn(contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list) { s ->
                 val isThis = playingN == s.n
-                val isLoading = loadingN == s.n
+                val isLoading = isThis && hub.buffering
                 val downloaded = localAudioFile(ctx, reciter.id, s.n).exists()
                 Surface(shape = RoundedCornerShape(16.dp), color = if (isThis) C.S2 else C.S1, border = BorderStroke(1.dp, if (isThis) C.Gold else C.Edge), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilledIconButton(onClick = { if (isThis && player?.isPlaying == true) { player?.pause(); playingN = s.n } else if (isThis && player != null) { player?.start() } else play(s.n) }, colors = IconButtonDefaults.filledIconButtonColors(containerColor = C.Gold, contentColor = C.OnGold)) {
+                        FilledIconButton(onClick = { if (isThis && hub.mediaId == quranId(s.n)) hub.togglePlay() else play(s.n) }, colors = IconButtonDefaults.filledIconButtonColors(containerColor = C.Gold, contentColor = C.OnGold)) {
                             if (isLoading) CircularProgressIndicator(Modifier.size(20.dp), color = C.OnGold, strokeWidth = 2.dp)
-                            else Icon(if (isThis && player?.isPlaying == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null)
+                            else Icon(if (isThis && hub.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null)
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
