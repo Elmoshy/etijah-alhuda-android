@@ -91,7 +91,7 @@ class AppState(private val prefs: Prefs, ctx: Context) {
     val enabled = mutableStateListOf(*Array(5) { prefs.enabled(it) })
     val offsets = mutableStateListOf(*Array(5) { prefs.offset(it) })
 
-    fun setCity(c: City) {
+    fun updateCity(c: City) {
         city = c
         prefs.countryCode = c.countryCode
         prefs.cityName = c.name
@@ -101,7 +101,7 @@ class AppState(private val prefs: Prefs, ctx: Context) {
     fun adjustHijri(delta: Int) { hijriOffset = (hijriOffset + delta).coerceIn(-2, 2); prefs.hijriOffset = hijriOffset }
     fun adjustOffset(i: Int, delta: Int) { offsets[i] = (offsets[i] + delta).coerceIn(-60, 60); prefs.setOffset(i, offsets[i]) }
     fun setReminder(minutes: Int) { reminderMinutes = minutes; prefs.reminderMinutes = minutes }
-    fun setUse24h(v: Boolean) { use24h = v; prefs.use24h = v }
+    fun updateUse24h(v: Boolean) { use24h = v; prefs.use24h = v }
     fun applyQuranFontSize(v: Int) { quranFontSize = v.coerceIn(16, 48); prefs.quranFontSize = quranFontSize }
     fun applyQuranBookmark(v: String) { quranBookmark = v; prefs.quranBookmark = v }
     fun saveLastRead(surah: Int, ayah: Int) { lastSurah = surah; lastAyah = ayah; prefs.lastSurah = surah; prefs.lastAyah = ayah }
