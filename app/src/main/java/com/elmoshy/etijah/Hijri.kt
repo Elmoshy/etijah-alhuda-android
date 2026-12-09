@@ -1,9 +1,9 @@
 ﻿package com.elmoshy.etijah
 
+import android.icu.util.Calendar
 import android.icu.util.IslamicCalendar
-import android.icu.util.ULocale
+import android.icu.util.TimeZone as IcuTimeZone
 import java.util.Date
-import java.util.TimeZone
 
 data class HijriDate(val year: Int, val month: Int, val day: Int)
 data class IslamicEvent(val month: Int, val day: Int, val name: String)
@@ -31,19 +31,20 @@ object Hijri {
     )
 
     private fun cal(city: City): IslamicCalendar {
-        val tz = runCatching { TimeZone.getTimeZone(city.tz) }.getOrElse { TimeZone.getDefault() }
+        val tz = runCatching { IcuTimeZone.getTimeZone(city.tz) }.getOrElse { IcuTimeZone.getDefault() }
         val type = if (city.countryCode == "SA") IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
         else IslamicCalendar.CalculationType.ISLAMIC_CIVIL
-        val c = IslamicCalendar(tz, ULocale("ar@calendar=islamic-umalqura"))
-        c.calculationType = type
+        val c = IslamicCalendar()
+        c.setTimeZone(tz)
+        c.setCalculationType(type)
         return c
     }
 
     fun of(date: Date, city: City, offsetDays: Int = 0): HijriDate {
         val c = cal(city)
         c.time = date
-        if (offsetDays != 0) c.add(IslamicCalendar.DATE, offsetDays)
-        return HijriDate(c.get(IslamicCalendar.YEAR), c.get(IslamicCalendar.MONTH) + 1, c.get(IslamicCalendar.DAY_OF_MONTH))
+        if (offsetDays != 0) c.add(Calendar.DATE, offsetDays)
+        return HijriDate(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
     }
 
     fun format(date: Date, city: City, offsetDays: Int = 0): String {
