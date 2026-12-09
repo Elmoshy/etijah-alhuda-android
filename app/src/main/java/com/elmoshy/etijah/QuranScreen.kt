@@ -248,6 +248,18 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
         state.saveLastRead(surahN, startAt)
     }
 
+    // احفظ موضع القراءة تلقائيًا أثناء التمرير، وليس عند الضغط على الآية فقط.
+    LaunchedEffect(surahN, ayahs, pageMode) {
+        if (!pageMode && ayahs.isNotEmpty()) {
+            snapshotFlow { listState.firstVisibleItemIndex }
+                .distinctUntilChanged()
+                .collect { visibleIndex ->
+                    val ayahNumber = ayahs.getOrNull(visibleIndex - 1)?.first
+                    if (ayahNumber != null) state.saveLastRead(surahN, ayahNumber)
+                }
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(20.dp, 8.dp, 20.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowForward, "رجوع", tint = C.Gold) }
