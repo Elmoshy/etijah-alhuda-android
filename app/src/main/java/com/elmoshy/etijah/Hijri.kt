@@ -1,8 +1,7 @@
-﻿package com.elmoshy.etijah
+package com.elmoshy.etijah
 
-import android.icu.util.Calendar
-import android.icu.util.IslamicCalendar
-import android.icu.util.TimeZone as IcuTimeZone
+import java.time.chrono.HijrahChronology
+import java.time.temporal.ChronoField
 import java.util.Date
 
 data class HijriDate(val year: Int, val month: Int, val day: Int)
@@ -30,21 +29,15 @@ object Hijri {
         IslamicEvent(12, 10, "عيد الأضحى المبارك"),
     )
 
-    private fun cal(city: City): IslamicCalendar {
-        val tz = runCatching { IcuTimeZone.getTimeZone(city.tz) }.getOrElse { IcuTimeZone.getDefault() }
-        val type = if (city.countryCode == "SA") IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
-        else IslamicCalendar.CalculationType.ISLAMIC_CIVIL
-        val c = IslamicCalendar()
-        c.setTimeZone(tz)
-        c.setCalculationType(type)
-        return c
-    }
-
+    /** أم القرى أوفلاين على كل الأجهزة المدعومة، مع مراعاة المنطقة الزمنية للمدينة. */
     fun of(date: Date, city: City, offsetDays: Int = 0): HijriDate {
-        val c = cal(city)
-        c.time = date
-        if (offsetDays != 0) c.add(Calendar.DATE, offsetDays)
-        return HijriDate(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+        val localDate = date.toInstant().atZone(city.zoneId()).toLocalDate().plusDays(offsetDays.toLong())
+        val hijri = HijrahChronology.INSTANCE.date(localDate)
+        return HijriDate(
+            hijri.get(ChronoField.YEAR),
+            hijri.get(ChronoField.MONTH_OF_YEAR),
+            hijri.get(ChronoField.DAY_OF_MONTH)
+        )
     }
 
     fun format(date: Date, city: City, offsetDays: Int = 0): String {
