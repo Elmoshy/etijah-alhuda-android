@@ -32,11 +32,8 @@ object C {
     var Blob3 by mutableStateOf(Color(0xFF7B8CDE))
 }
 
-val CairoFont = FontFamily(
-    Font(R.font.cairo_regular, FontWeight.Normal),
-    Font(R.font.cairo_medium, FontWeight.Medium),
-    Font(R.font.cairo_semibold, FontWeight.SemiBold),
-    Font(R.font.cairo_bold, FontWeight.Bold),
+val KoKhalayaFont = FontFamily(
+    Font(R.font.ko_khalaya, FontWeight.Normal),
 )
 
 @Composable
@@ -63,21 +60,21 @@ fun EtijahTheme(content: @Composable () -> Unit) {
     }
     val base = Typography()
     val typo = Typography(
-        displayLarge = base.displayLarge.copy(fontFamily = CairoFont),
-        displayMedium = base.displayMedium.copy(fontFamily = CairoFont),
-        displaySmall = base.displaySmall.copy(fontFamily = CairoFont),
-        headlineLarge = base.headlineLarge.copy(fontFamily = CairoFont),
-        headlineMedium = base.headlineMedium.copy(fontFamily = CairoFont),
-        headlineSmall = base.headlineSmall.copy(fontFamily = CairoFont),
-        titleLarge = base.titleLarge.copy(fontFamily = CairoFont),
-        titleMedium = base.titleMedium.copy(fontFamily = CairoFont),
-        titleSmall = base.titleSmall.copy(fontFamily = CairoFont),
-        bodyLarge = base.bodyLarge.copy(fontFamily = CairoFont),
-        bodyMedium = base.bodyMedium.copy(fontFamily = CairoFont),
-        bodySmall = base.bodySmall.copy(fontFamily = CairoFont),
-        labelLarge = base.labelLarge.copy(fontFamily = CairoFont),
-        labelMedium = base.labelMedium.copy(fontFamily = CairoFont),
-        labelSmall = base.labelSmall.copy(fontFamily = CairoFont),
+        displayLarge = base.displayLarge.copy(fontFamily = KoKhalayaFont),
+        displayMedium = base.displayMedium.copy(fontFamily = KoKhalayaFont),
+        displaySmall = base.displaySmall.copy(fontFamily = KoKhalayaFont),
+        headlineLarge = base.headlineLarge.copy(fontFamily = KoKhalayaFont),
+        headlineMedium = base.headlineMedium.copy(fontFamily = KoKhalayaFont),
+        headlineSmall = base.headlineSmall.copy(fontFamily = KoKhalayaFont),
+        titleLarge = base.titleLarge.copy(fontFamily = KoKhalayaFont),
+        titleMedium = base.titleMedium.copy(fontFamily = KoKhalayaFont),
+        titleSmall = base.titleSmall.copy(fontFamily = KoKhalayaFont),
+        bodyLarge = base.bodyLarge.copy(fontFamily = KoKhalayaFont),
+        bodyMedium = base.bodyMedium.copy(fontFamily = KoKhalayaFont),
+        bodySmall = base.bodySmall.copy(fontFamily = KoKhalayaFont),
+        labelLarge = base.labelLarge.copy(fontFamily = KoKhalayaFont),
+        labelMedium = base.labelMedium.copy(fontFamily = KoKhalayaFont),
+        labelSmall = base.labelSmall.copy(fontFamily = KoKhalayaFont),
     )
     MaterialTheme(colorScheme = scheme, typography = typo, content = content)
 }
