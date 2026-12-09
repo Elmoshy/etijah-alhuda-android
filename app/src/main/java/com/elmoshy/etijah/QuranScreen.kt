@@ -10,6 +10,8 @@ import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,8 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -44,11 +49,20 @@ private val reciters = listOf(
     Reciter("minsh", "محمد صديق المنشاوي", "https://server10.mp3quran.net/minsh/"),
 )
 
+/** بداية كل جزء: (رقم السورة، رقم الآية) */
+private val juzStarts = listOf(
+    1 to 1, 2 to 142, 2 to 253, 3 to 93, 4 to 24, 4 to 148, 5 to 82, 6 to 111,
+    7 to 88, 8 to 41, 9 to 93, 11 to 6, 12 to 53, 15 to 1, 17 to 1, 18 to 75,
+    21 to 1, 23 to 1, 25 to 21, 27 to 56, 29 to 46, 33 to 31, 36 to 28, 39 to 32,
+    41 to 47, 46 to 1, 51 to 31, 58 to 1, 67 to 1, 78 to 1
+)
+
 private fun audioUrl(reciter: Reciter, surah: Int) = "${reciter.server}${String.format("%03d", surah)}.mp3"
 private fun localAudioFile(ctx: Context, reciterId: String, surah: Int) = File(ctx.filesDir, "quran_audio/${reciterId}_${String.format("%03d", surah)}.mp3")
 
 private fun fetchSurahText(ctx: Context, n: Int): List<Pair<Int, String>> {
-    val cache = File(ctx.cacheDir, "quran_$n.txt")
+    // تخزين دائم داخل التطبيق (مش cache قابلة للمسح) عشان القراءة أوفلاين تفضل موجودة
+    val cache = File(ctx.filesDir, "quran_text/quran_$n.txt").apply { parentFile?.mkdirs() }
     val parse = { raw: String ->
         val root = JSONObject(raw)
         val data = root.opt("data")
@@ -80,11 +94,19 @@ fun QuranScreen(state: AppState, hub: PlayerHub) {
     val ctx = LocalContext.current
     var mode by remember { mutableIntStateOf(0) } // 0 سور, 1 قراءة, 2 تلاوة
     var openSurah by remember { mutableStateOf<Int?>(state.lastSurah.takeIf { it > 0 }) }
+    var openAyah by remember { mutableIntStateOf(1) }
     var openedFromContinue by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
 
     if (openSurah != null) {
-        SurahReader(state, openSurah!!, startAt = if (openedFromContinue && openSurah == state.lastSurah) state.lastAyah else 1) { openSurah = null; openedFromContinue = false }
+        SurahReader(
+            state = state,
+            hub = hub,
+            surahN = openSurah!!,
+            startAt = if (openedFromContinue && openSurah == state.lastSurah) state.lastAyah else openAyah,
+            onBack = { openSurah = null; openedFromContinue = false; openAyah = 1 },
+            onNavigate = { n -> openSurah = n; openAyah = 1; openedFromContinue = false }
+        )
         return
     }
 
@@ -116,12 +138,30 @@ fun QuranScreen(state: AppState, hub: PlayerHub) {
                     }
                     Spacer(Modifier.height(8.dp))
                 }
+                val bm = state.quranBookmark.split(":").mapNotNull { it.toIntOrNull() }
+                if (bm.size == 2 && bm[0] in 1..114 && bm[1] >= 1 && !(bm[0] == state.lastSurah && bm[1] == state.lastAyah)) {
+                    val bmMeta = QuranData.surahs.firstOrNull { it.n == bm[0] }
+                    if (bmMeta != null) {
+                        Surface(shape = RoundedCornerShape(16.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).clickable { openedFromContinue = false; openAyah = bm[1]; openSurah = bm[0] }) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Bookmark, null, tint = C.Dim)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("علامتي المرجعية", color = C.Tx, fontWeight = FontWeight.Bold)
+                                    Text("سورة ${bmMeta.name} — آية ${bm[1]}", color = C.Dim, fontSize = 14.sp)
+                                }
+                                Icon(Icons.Rounded.ChevronLeft, null, tint = C.Dim)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
                 OutlinedTextField(value = query, onValueChange = { query = it }, placeholder = { Text("ابحث عن سورة", color = C.Dim) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = C.Tx, unfocusedTextColor = C.Tx, focusedBorderColor = C.Gold, unfocusedBorderColor = C.Edge), singleLine = true)
                 val list = QuranData.surahs.filter { query.isBlank() || it.name.contains(query.trim()) || it.n.toString() == query.trim() }
                 LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(list) { s ->
-                        Surface(shape = RoundedCornerShape(16.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { openedFromContinue = false; openSurah = s.n }) {
+                        Surface(shape = RoundedCornerShape(16.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { openedFromContinue = false; openAyah = 1; openSurah = s.n }) {
                             Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                                     Surface(shape = CircleShape, color = C.S2, modifier = Modifier.size(42.dp)) {}
@@ -140,10 +180,14 @@ fun QuranScreen(state: AppState, hub: PlayerHub) {
             }
             1 -> LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(QuranData.juzs) { j ->
-                    Surface(shape = RoundedCornerShape(16.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                            Text(j.name, color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text(j.surahs, color = C.Dim, fontSize = 13.sp)
+                    val start = juzStarts.getOrElse(j.n - 1) { 1 to 1 }
+                    Surface(shape = RoundedCornerShape(16.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { openedFromContinue = false; openAyah = start.second; openSurah = start.first }) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(j.name, color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text(j.surahs, color = C.Dim, fontSize = 13.sp)
+                            }
+                            Icon(Icons.Rounded.ChevronLeft, null, tint = C.Gold)
                         }
                     }
                 }
@@ -154,14 +198,43 @@ fun QuranScreen(state: AppState, hub: PlayerHub) {
 }
 
 @Composable
-private fun SurahReader(state: AppState, surahN: Int, startAt: Int, onBack: () -> Unit) {
+private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: Int, onBack: () -> Unit, onNavigate: (Int) -> Unit) {
     val ctx = LocalContext.current
     var ayahs by remember(surahN) { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
     var error by remember(surahN) { mutableStateOf(false) }
     var loading by remember(surahN) { mutableStateOf(true) }
     var retry by remember(surahN) { mutableIntStateOf(0) }
+    var pageMode by remember(surahN) { mutableStateOf(false) }
+    var playError by remember(surahN) { mutableStateOf<String?>(null) }
     val meta = QuranData.surahs.firstOrNull { it.n == surahN }
     val listState = rememberLazyListState()
+    val readerReciter = remember { reciters.firstOrNull { it.id == Prefs(ctx).quranReciter } ?: reciters[0] }
+
+    val continuousText = remember(ayahs, surahN) {
+        buildAnnotatedString {
+            if (surahN != 1 && surahN != 9) append("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n\n")
+            ayahs.forEach { (num, text) ->
+                append("$text ")
+                withStyle(SpanStyle(color = C.Gold, fontWeight = FontWeight.Bold)) { append("﴿$num﴾ ") }
+            }
+        }
+    }
+
+    fun readerQuranId() = "quran:${readerReciter.id}:$surahN"
+    val isThisPlaying = hub.mediaId == readerQuranId()
+    fun playThisSurah() {
+        if (isThisPlaying) { hub.togglePlay(); return }
+        playError = null
+        val local = localAudioFile(ctx, readerReciter.id, surahN)
+        val uri = if (local.exists()) Uri.fromFile(local) else Uri.parse(audioUrl(readerReciter, surahN))
+        hub.onEnded = { hub.mediaId = "" }
+        hub.onError = { playError = "تعذر تشغيل التلاوة. تحقق من الاتصال." }
+        hub.playSurah(uri, readerQuranId(), "سورة ${meta?.name ?: surahN}", readerReciter.name)
+        state.saveLastRead(surahN, if (state.lastSurah == surahN) state.lastAyah else 1)
+    }
+    DisposableEffect(surahN) {
+        onDispose { hub.onEnded = null; hub.onError = null }
+    }
 
     LaunchedEffect(surahN, retry) {
         loading = true; error = false
@@ -182,6 +255,20 @@ private fun SurahReader(state: AppState, surahN: Int, startAt: Int, onBack: () -
             IconButton(onClick = { state.applyQuranFontSize(state.quranFontSize - 2) }) { Icon(Icons.Rounded.Remove, "تصغير", tint = C.Gold) }
             IconButton(onClick = { state.applyQuranFontSize(state.quranFontSize + 2) }) { Icon(Icons.Rounded.Add, "تكبير", tint = C.Gold) }
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { if (surahN > 1) onNavigate(surahN - 1) }, enabled = surahN > 1, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("السابقة", fontSize = 13.sp, color = C.Gold) }
+            FilledIconButton(onClick = { playThisSurah() }, colors = IconButtonDefaults.filledIconButtonColors(containerColor = C.Gold, contentColor = C.OnGold)) {
+                if (isThisPlaying && hub.buffering) CircularProgressIndicator(Modifier.size(20.dp), color = C.OnGold, strokeWidth = 2.dp)
+                else Icon(if (isThisPlaying && hub.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "تشغيل السورة", tint = C.OnGold)
+            }
+            IconButton(onClick = {
+                state.applyQuranBookmark("$surahN:${state.lastAyah}")
+                Toast.makeText(ctx, "تم حفظ العلامة المرجعية", Toast.LENGTH_SHORT).show()
+            }) { Icon(Icons.Rounded.Bookmark, "حفظ علامة مرجعية", tint = if (state.quranBookmark == "$surahN:${state.lastAyah}") C.Gold else C.Dim) }
+            OutlinedButton(onClick = { pageMode = !pageMode }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (pageMode) "آيات" else "صفحة", fontSize = 13.sp, color = C.Gold) }
+            OutlinedButton(onClick = { if (surahN < 114) onNavigate(surahN + 1) }, enabled = surahN < 114, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("التالية", fontSize = 13.sp, color = C.Gold) }
+        }
+        if (playError != null) Text(playError!!, color = C.Gold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = C.Gold)
@@ -189,7 +276,17 @@ private fun SurahReader(state: AppState, surahN: Int, startAt: Int, onBack: () -
                     Text("تعذر تحميل السورة. تحقق من الاتصال بالإنترنت.", color = C.Dim, modifier = Modifier.padding(20.dp), textAlign = TextAlign.Center)
                     OutlinedButton(onClick = { loading = true; error = false; retry++ }) { Text("إعادة المحاولة", color = C.Gold) }
                 }
-                else -> LazyColumn(state = listState, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                else -> if (pageMode) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(18.dp)) {
+                                Text("${meta?.type ?: ""} • ${meta?.ayahs ?: ayahs.size} آية", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                                Spacer(Modifier.height(12.dp))
+                                Text(continuousText, color = C.Tx, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 2.0f).sp, fontFamily = KoKhalayaFont, textAlign = TextAlign.Justify)
+                            }
+                        }
+                    }
+                } else LazyColumn(state = listState, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     item {
                         Text("${meta?.type ?: ""} • ${meta?.ayahs ?: ayahs.size} آية", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         if (surahN != 1 && surahN != 9) {
@@ -205,6 +302,7 @@ private fun SurahReader(state: AppState, surahN: Int, startAt: Int, onBack: () -
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("﴿$num﴾", color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.weight(1f))
+                                    if (state.quranBookmark == "$surahN:$num") { Text("علامة", color = C.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)) }
                                     if (state.lastSurah == surahN && state.lastAyah == num) Text("آخر موضع", color = C.Dim, fontSize = 11.sp)
                                 }
                             }
