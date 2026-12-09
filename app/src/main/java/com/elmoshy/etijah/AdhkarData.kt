@@ -3,7 +3,7 @@ package com.elmoshy.etijah
 data class DhikrItem(val text: String, val count: Int, val src: String)
 data class DhikrCategory(val title: String, val items: List<DhikrItem>)
 data class HomeDhikr(val cat: String, val text: String, val src: String)
-data class TasbihPreset(val ar: String, val n: Int)
+data class TasbihCounter(val ar: String, val n: Int)
 
 /** مولّد من js/adhkar_data.js في ريبو الويب */
 object AdhkarData {
@@ -143,15 +143,15 @@ object AdhkarData {
         )),
     )
 
-    val tasbihPresets = listOf(
-        TasbihPreset("سبحان الله", 33),
-        TasbihPreset("الحمد لله", 33),
-        TasbihPreset("الله أكبر", 34),
-        TasbihPreset("لا إله إلا الله", 100),
-        TasbihPreset("أستغفر الله", 100),
-        TasbihPreset("سبحان الله وبحمده", 100),
-        TasbihPreset("سبحان الله العظيم", 100),
-        TasbihPreset("لا حول ولا قوة إلا بالله", 33),
-        TasbihPreset("اللهم صل على محمد", 100),
+    val tasbihCounters = listOf(
+        TasbihCounter("سبحان الله", 33),
+        TasbihCounter("الحمد لله", 33),
+        TasbihCounter("الله أكبر", 34),
+        TasbihCounter("لا إله إلا الله", 100),
+        TasbihCounter("أستغفر الله", 100),
+        TasbihCounter("سبحان الله وبحمده", 100),
+        TasbihCounter("سبحان الله العظيم", 100),
+        TasbihCounter("لا حول ولا قوة إلا بالله", 33),
+        TasbihCounter("اللهم صل على محمد", 100),
     )
 }
