@@ -60,16 +60,21 @@ fun RadioScreen(state: AppState) {
         val token = SessionToken(ctx, ComponentName(ctx, RadioService::class.java))
         val future = MediaController.Builder(ctx, token).buildAsync()
         future.addListener({
-            val c = future.get()
-            c.addListener(object : Player.Listener {
-                override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
-                override fun onPlayerError(e: PlaybackException) {
-                    playing = false
-                    playError = "تعذّر تشغيل الإذاعة — جرّب غيرها"
-                }
-            })
-            playing = c.isPlaying
-            controller = c
+            try {
+                if (future.isCancelled) return@addListener
+                val c = future.get()
+                c.addListener(object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+                    override fun onPlayerError(e: PlaybackException) {
+                        playing = false
+                        playError = "تعذّر تشغيل الإذاعة — جرّب غيرها"
+                    }
+                })
+                playing = c.isPlaying
+                controller = c
+            } catch (e: Exception) {
+                // الشاشة قفلت قبل ما الاتصال يخلص
+            }
         }, ContextCompat.getMainExecutor(ctx))
         onDispose { MediaController.releaseFuture(future) }
     }

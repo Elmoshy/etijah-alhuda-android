@@ -45,12 +45,17 @@ fun rememberRadio(): RadioState {
         val token = SessionToken(ctx, ComponentName(ctx, RadioService::class.java))
         val future = MediaController.Builder(ctx, token).buildAsync()
         future.addListener({
-            val c = future.get()
-            c.addListener(object : Player.Listener {
-                override fun onIsPlayingChanged(isPlaying: Boolean) { s.playing = isPlaying }
-            })
-            s.playing = c.isPlaying
-            s.controller = c
+            try {
+                if (future.isCancelled) return@addListener
+                val c = future.get()
+                c.addListener(object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) { s.playing = isPlaying }
+                })
+                s.playing = c.isPlaying
+                s.controller = c
+            } catch (e: Exception) {
+                // الشاشة قفلت قبل ما الاتصال يخلص
+            }
         }, ContextCompat.getMainExecutor(ctx))
         onDispose { MediaController.releaseFuture(future) }
     }
