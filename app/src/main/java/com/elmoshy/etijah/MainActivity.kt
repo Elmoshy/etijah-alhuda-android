@@ -15,15 +15,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -107,24 +103,6 @@ fun EtijahApp() {
         GlowBackground()
         Scaffold(
             containerColor = Color.Transparent,
-            floatingActionButton = {
-                if (tab == 0) {
-                    FloatingActionButton(
-                        onClick = { hub.toggleRadio() },
-                        containerColor = C.Gold,
-                        contentColor = C.OnGold,
-                        shape = CircleShape,
-                        modifier = Modifier.size(64.dp)
-                    ) {
-                        Icon(
-                            if (hub.radioPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (hub.radioPlaying) "إيقاف إذاعة القرآن الكريم" else "تشغيل إذاعة القرآن الكريم",
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
-                }
-            },
-            floatingActionButtonPosition = FabPosition.End, // في RTL = أقصى اليسار فعليًا
             bottomBar = {
                 NavigationBar(containerColor = C.S1) {
                     listOf(
@@ -147,7 +125,7 @@ fun EtijahApp() {
         ) { pad: PaddingValues ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 when (tab) {
-                    0 -> HomeScreen(state)
+                    0 -> HomeScreen(state, hub)
                     1 -> QuranScreen(state, hub)
                     2 -> DhikrScreen()
                     else -> MoreScreen(state)

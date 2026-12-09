@@ -6,11 +6,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -34,7 +38,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 @Composable
-fun HomeScreen(state: AppState) {
+fun HomeScreen(state: AppState, hub: PlayerHub) {
     val ctx = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
@@ -65,7 +69,8 @@ fun HomeScreen(state: AppState) {
     val dateFmt = remember(zone) { SimpleDateFormat("EEEE d MMMM yyyy", Locale("ar")).apply { timeZone = zone } }
     val hijri = remember(city.countryCode, city.name, state.hijriOffset, today) { Hijri.format(Date(now), city, state.hijriOffset) }
 
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column {
                 Text(dateFmt.format(Date(now)), color = C.Dim, fontSize = 13.sp)
@@ -142,5 +147,20 @@ fun HomeScreen(state: AppState) {
                 }
             }
         }
+    }
+    // أيقونة الإذاعة: فوق أقصى اليسار، وداخل الرئيسية فقط (TopEnd في RTL = اليسار فعليًا)
+    FloatingActionButton(
+        onClick = { hub.toggleRadio() },
+        containerColor = C.Gold,
+        contentColor = C.OnGold,
+        shape = CircleShape,
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp).size(64.dp)
+    ) {
+        Icon(
+            if (hub.radioPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            contentDescription = if (hub.radioPlaying) "إيقاف إذاعة القرآن الكريم" else "تشغيل إذاعة القرآن الكريم",
+            modifier = Modifier.size(32.dp)
+        )
+    }
     }
 }
