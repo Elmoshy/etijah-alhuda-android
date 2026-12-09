@@ -110,9 +110,6 @@ class AppState(private val prefs: Prefs, ctx: Context) {
 private fun Prefs.findCity(ctx: Context): City {
     return LocationRepo.findCity(ctx, countryCode, cityName) ?: LocationRepo.defaultCity(ctx)
 }
-package com.elmoshy.etijah
-
-import android.content.Context
 
 fun Prefs.resolveCity(ctx: Context): City {
     return LocationRepo.findCity(ctx, countryCode, cityName) ?: LocationRepo.defaultCity(ctx)

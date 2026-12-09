@@ -13,8 +13,6 @@ fun City.calcMethod(): CalculationMethod = when (method) {
     "QATAR" -> CalculationMethod.QATAR
     "SINGAPORE" -> CalculationMethod.SINGAPORE
     "KARACHI" -> CalculationMethod.KARACHI
-    "TEHRAN" -> CalculationMethod.TEHRAN
-    "TURKEY" -> CalculationMethod.TURKEY
     "NORTH_AMERICA" -> CalculationMethod.NORTH_AMERICA
     "MOON_SIGHTING_COMMITTEE" -> CalculationMethod.MOON_SIGHTING_COMMITTEE
     else -> CalculationMethod.MUSLIM_WORLD_LEAGUE
