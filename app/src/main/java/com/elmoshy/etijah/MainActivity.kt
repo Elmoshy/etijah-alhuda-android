@@ -165,13 +165,13 @@ private fun pickNearest(ctx: android.content.Context, state: AppState) {
             .addOnSuccessListener { loc ->
                 val l = loc ?: return@addOnSuccessListener
                 val city = LocationRepo.nearest(ctx, l.latitude, l.longitude)
-                state.setCity(city)
+                state.updateCity(city)
                 AdhanScheduler.scheduleNext(ctx)
             }
         fused.lastLocation.addOnSuccessListener { loc ->
             val l = loc ?: return@addOnSuccessListener
             val city = LocationRepo.nearest(ctx, l.latitude, l.longitude)
-            state.setCity(city)
+            state.updateCity(city)
             AdhanScheduler.scheduleNext(ctx)
         }
     } catch (_: Exception) { }
