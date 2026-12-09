@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
@@ -264,11 +265,13 @@ fun MoreScreen(state: AppState) {
     when (page) {
         "tasbih" -> TasbihScreen()
         "qibla" -> QiblaScreen(state)
+        "calendar" -> CalendarScreen(state)
         "adhan" -> SettingsScreen(state)
         else -> LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Text("المزيد", color = C.Tx, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
             val entries: List<Triple<String, String, ImageVector>> = listOf(
                 Triple("adhan", "إعدادات الأذان", Icons.Rounded.Settings),
+                Triple("calendar", "التقويم", Icons.Rounded.CalendarMonth),
                 Triple("tasbih", "السبحة", Icons.Rounded.Star),
                 Triple("qibla", "القبلة", Icons.Rounded.Explore)
             )

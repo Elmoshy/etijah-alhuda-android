@@ -2,6 +2,7 @@ package com.elmoshy.etijah
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,7 +34,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 @Composable
-fun HomeScreen(state: AppState) {
+fun HomeScreen(state: AppState, onOpenDhikr: () -> Unit = {}) {
     val ctx = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
@@ -43,9 +44,18 @@ fun HomeScreen(state: AppState) {
     val zone = remember(country.tz) { TimeZone.getTimeZone(country.tz) }
 
     // اليوم بيتحدد بتوقيت المدينة مش بتوقيت الجهاز
+    val offsetsKey = state.offsets.joinToString(",")
+    val offsets = remember(offsetsKey) { IntArray(5) { state.offsets[it] } }
     val today = remember(state.cityIndex, now / 60_000L) { PrayerEngine.localDate(city, Date(now)) }
-    val timeline = remember(state.cityIndex, today) { PrayerEngine.timeline(city, Date(now)) }
-    val day = remember(state.cityIndex, today) { PrayerEngine.day(city, today) }
+    val timeline = remember(state.cityIndex, today, offsetsKey) { PrayerEngine.timeline(city, Date(now), offsets) }
+    val day = remember(state.cityIndex, today, offsetsKey) { PrayerEngine.day(city, today, offsets) }
+    val sunrise = remember(state.cityIndex, today) { PrayerEngine.sunrise(city, today) }
+
+    // ذكر اليوم (بيتغير كل يوم)
+    val dayDhikr = remember(today) {
+        val idx = Math.floorMod(today.toEpochDay(), AdhkarData.home.size.toLong()).toInt()
+        AdhkarData.home[idx]
+    }
 
     val next = timeline.firstOrNull { it.time.time > now && state.enabled[it.index] }
     val prev = timeline.lastOrNull { it.time.time <= now }
@@ -88,6 +98,18 @@ fun HomeScreen(state: AppState) {
                 }
             }
         }
+        item {
+            Surface(
+                shape = RoundedCornerShape(16.dp), color = C.S1,
+                border = BorderStroke(1.dp, Color(0x10FFFFFF)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("الشروق", color = C.Dim, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(hm.format(sunrise), color = C.Dim, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
         items(day) { p ->
             val isNext = next != null && p.index == next.index && p.time.time == next.time.time
             val past = p.time.time <= now
@@ -99,12 +121,34 @@ fun HomeScreen(state: AppState) {
                 Row(Modifier.padding(start = 16.dp, end = 6.dp).heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(p.name, color = if (past) C.Dim else C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text(hm.format(p.time), color = if (isNext) C.Gold else if (past) C.Dim else C.Tx, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    if (state.offsets[p.index] != 0) {
+                        Text(
+                            if (state.offsets[p.index] > 0) "+${state.offsets[p.index]}" else "${state.offsets[p.index]}",
+                            color = C.Dim, fontSize = 12.sp, modifier = Modifier.padding(end = 4.dp)
+                        )
+                    }
                     IconButton(onClick = { state.toggle(p.index); AdhanScheduler.scheduleNext(ctx) }) {
                         Icon(
                             if (state.enabled[p.index]) Icons.Rounded.Notifications else Icons.Rounded.NotificationsOff,
                             contentDescription = "تفعيل أذان ${p.name}", tint = if (state.enabled[p.index]) C.Gold else C.Dim
                         )
                     }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(6.dp))
+            Surface(
+                shape = RoundedCornerShape(18.dp), color = C.S2,
+                border = BorderStroke(1.dp, C.Gold),
+                modifier = Modifier.fillMaxWidth().clickable { onOpenDhikr() }
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(dayDhikr.cat, color = C.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text(dayDhikr.text, color = C.Tx, fontSize = 17.sp, lineHeight = 27.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("${dayDhikr.src} — دوس هنا للأذكار", color = C.Dim, fontSize = 12.sp)
                 }
             }
         }

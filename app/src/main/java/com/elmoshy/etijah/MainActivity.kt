@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -86,10 +88,16 @@ fun EtijahApp() {
             },
             bottomBar = {
                 NavigationBar(containerColor = C.S1) {
-                    listOf(Icons.Rounded.Home to "الرئيسية", Icons.Rounded.MenuBook to "الأذكار", Icons.Rounded.Apps to "المزيد").forEachIndexed { i, (icon, label) ->
+                    listOf(
+                        Icons.Rounded.Home to "الرئيسية",
+                        Icons.Rounded.MenuBook to "القرآن",
+                        Icons.Rounded.Favorite to "الأذكار",
+                        Icons.Rounded.Radio to "الراديو",
+                        Icons.Rounded.Apps to "المزيد"
+                    ).forEachIndexed { i, (icon, label) ->
                         NavigationBarItem(
                             selected = tab == i, onClick = { tab = i },
-                            icon = { Icon(icon, label) }, label = { Text(label, fontSize = 12.sp) },
+                            icon = { Icon(icon, label) }, label = { Text(label, fontSize = 11.sp, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = C.Gold, selectedTextColor = C.Gold, indicatorColor = C.S2,
                                 unselectedIconColor = C.Dim, unselectedTextColor = C.Dim
@@ -101,8 +109,10 @@ fun EtijahApp() {
         ) { pad: PaddingValues ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 when (tab) {
-                    0 -> HomeScreen(state)
-                    1 -> AdhkarScreen()
+                    0 -> HomeScreen(state) { tab = 2 }
+                    1 -> QuranScreen(state)
+                    2 -> DhikrScreen()
+                    3 -> RadioScreen(state)
                     else -> MoreScreen(state)
                 }
             }
