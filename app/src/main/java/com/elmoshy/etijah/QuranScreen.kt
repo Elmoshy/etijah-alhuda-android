@@ -194,13 +194,13 @@ private fun SurahReader(state: AppState, surahN: Int, startAt: Int, onBack: () -
                         Text("${meta?.type ?: ""} • ${meta?.ayahs ?: ayahs.size} آية", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         if (surahN != 1 && surahN != 9) {
                             Spacer(Modifier.height(10.dp))
-                            Text("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", color = C.Tx, fontSize = (state.quranFontSize + 4).sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = CairoFont)
+                            Text("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", color = C.Tx, fontSize = (state.quranFontSize + 4).sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = KoKhalayaFont)
                         }
                     }
                     items(ayahs) { (num, text) ->
                         Surface(shape = RoundedCornerShape(14.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { state.saveLastRead(surahN, num) }) {
                             Column(Modifier.padding(14.dp)) {
-                                Text(text, color = C.Tx, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 1.9f).sp, fontFamily = CairoFont, textAlign = TextAlign.Justify)
+                                Text(text, color = C.Tx, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 1.9f).sp, fontFamily = KoKhalayaFont, textAlign = TextAlign.Justify)
                                 Spacer(Modifier.height(8.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("﴿$num﴾", color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
