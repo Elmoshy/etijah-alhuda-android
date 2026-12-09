@@ -117,15 +117,7 @@ fun rememberHub(): PlayerHub {
                     override fun onPlayerError(error: PlaybackException) {
                         s.buffering = false
                         s.playing = false
-                        if (s.mediaId == "radio") {
-                            // البث المباشر: حاول استعادة الاتصال فورًا
-                            runCatching {
-                                c.prepare()
-                                c.playWhenReady = true
-                            }
-                        } else {
-                            s.onError?.invoke(error)
-                        }
+                        if (s.mediaId != "radio") s.onError?.invoke(error)
                     }
                 })
                 s.playing = c.isPlaying
