@@ -1,4 +1,4 @@
-package com.elmoshy.etijah
+﻿package com.elmoshy.etijah
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -34,24 +34,21 @@ import java.util.Locale
 import java.util.TimeZone
 
 @Composable
-fun HomeScreen(state: AppState, onOpenDhikr: () -> Unit = {}) {
+fun HomeScreen(state: AppState) {
     val ctx = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
 
-    val city = Cities.all[state.cityIndex]
-    val country = city.country
-    val zone = remember(country.tz) { TimeZone.getTimeZone(country.tz) }
+    val city = state.city
+    val zone = remember(city.tz) { TimeZone.getTimeZone(city.tz) }
 
-    // اليوم بيتحدد بتوقيت المدينة مش بتوقيت الجهاز
     val offsetsKey = state.offsets.joinToString(",")
     val offsets = remember(offsetsKey) { IntArray(5) { state.offsets[it] } }
-    val today = remember(state.cityIndex, now / 60_000L) { PrayerEngine.localDate(city, Date(now)) }
-    val timeline = remember(state.cityIndex, today, offsetsKey) { PrayerEngine.timeline(city, Date(now), offsets) }
-    val day = remember(state.cityIndex, today, offsetsKey) { PrayerEngine.day(city, today, offsets) }
-    val sunrise = remember(state.cityIndex, today) { PrayerEngine.sunrise(city, today) }
+    val today = remember(city.countryCode, city.name, now / 60_000L) { PrayerEngine.localDate(city, Date(now)) }
+    val timeline = remember(city.countryCode, city.name, today, offsetsKey) { PrayerEngine.timeline(city, Date(now), offsets) }
+    val day = remember(city.countryCode, city.name, today, offsetsKey) { PrayerEngine.day(city, today, offsets) }
+    val sunrise = remember(city.countryCode, city.name, today) { PrayerEngine.sunrise(city, today) }
 
-    // ذكر اليوم (بيتغير كل يوم)
     val dayDhikr = remember(today) {
         val idx = Math.floorMod(today.toEpochDay(), AdhkarData.home.size.toLong()).toInt()
         AdhkarData.home[idx]
@@ -63,9 +60,10 @@ fun HomeScreen(state: AppState, onOpenDhikr: () -> Unit = {}) {
     val progress = if (next != null && prev != null && next.time.time > prev.time.time)
         ((now - prev.time.time).toFloat() / (next.time.time - prev.time.time)).coerceIn(0f, 1f) else 0f
 
-    val hm = remember(zone) { SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = zone } }
-    val dateFmt = remember(zone) { SimpleDateFormat("EEEE d MMMM", Locale("ar")).apply { timeZone = zone } }
-    val hijri = remember(country.id, state.hijriOffset, today) { Hijri.format(Date(now), country, state.hijriOffset) }
+    val timePattern = if (state.use24h) "HH:mm" else "hh:mm a"
+    val hm = remember(zone, state.use24h) { SimpleDateFormat(timePattern, Locale("ar")).apply { timeZone = zone } }
+    val dateFmt = remember(zone) { SimpleDateFormat("EEEE d MMMM yyyy", Locale("ar")).apply { timeZone = zone } }
+    val hijri = remember(city.countryCode, city.name, state.hijriOffset, today) { Hijri.format(Date(now), city, state.hijriOffset) }
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -74,7 +72,7 @@ fun HomeScreen(state: AppState, onOpenDhikr: () -> Unit = {}) {
                 Text(hijri, color = C.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.LocationOn, null, tint = C.Gold, modifier = Modifier.size(20.dp))
-                    Text("${city.name}، ${country.name}", color = C.Tx, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("${city.name}، ${city.countryName}", color = C.Tx, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -89,21 +87,17 @@ fun HomeScreen(state: AppState, onOpenDhikr: () -> Unit = {}) {
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("الصلاة القادمة", color = C.Dim, fontSize = 15.sp)
-                    Text(next?.name ?: "—", color = C.Tx, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text(next?.name ?: "-", color = C.Tx, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     Text(
                         String.format(Locale.US, "%02d:%02d:%02d", remaining / 3600, (remaining % 3600) / 60, remaining % 60),
                         color = C.Gold, fontSize = 34.sp, fontWeight = FontWeight.Bold
                     )
-                    Text(hm.format(next?.time ?: Date(now)), color = C.Dim, fontSize = 14.sp)
+                    Text(if (next != null) hm.format(next.time) else "", color = C.Dim, fontSize = 14.sp)
                 }
             }
         }
         item {
-            Surface(
-                shape = RoundedCornerShape(16.dp), color = C.S1,
-                border = BorderStroke(1.dp, Color(0x10FFFFFF)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Surface(shape = RoundedCornerShape(16.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("الشروق", color = C.Dim, fontSize = 16.sp, modifier = Modifier.weight(1f))
                     Text(hm.format(sunrise), color = C.Dim, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -115,7 +109,7 @@ fun HomeScreen(state: AppState, onOpenDhikr: () -> Unit = {}) {
             val past = p.time.time <= now
             Surface(
                 shape = RoundedCornerShape(16.dp), color = if (isNext) C.S2 else C.S1,
-                border = BorderStroke(1.dp, if (isNext) C.Gold else Color(0x10FFFFFF)),
+                border = BorderStroke(1.dp, if (isNext) C.Gold else C.Edge),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(Modifier.padding(start = 16.dp, end = 6.dp).heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -130,7 +124,7 @@ fun HomeScreen(state: AppState, onOpenDhikr: () -> Unit = {}) {
                     IconButton(onClick = { state.toggle(p.index); AdhanScheduler.scheduleNext(ctx) }) {
                         Icon(
                             if (state.enabled[p.index]) Icons.Rounded.Notifications else Icons.Rounded.NotificationsOff,
-                            contentDescription = "تفعيل أذان ${p.name}", tint = if (state.enabled[p.index]) C.Gold else C.Dim
+                            contentDescription = "تنبيه ${p.name}", tint = if (state.enabled[p.index]) C.Gold else C.Dim
                         )
                     }
                 }
@@ -138,17 +132,13 @@ fun HomeScreen(state: AppState, onOpenDhikr: () -> Unit = {}) {
         }
         item {
             Spacer(Modifier.height(6.dp))
-            Surface(
-                shape = RoundedCornerShape(18.dp), color = C.S2,
-                border = BorderStroke(1.dp, C.Gold),
-                modifier = Modifier.fillMaxWidth().clickable { onOpenDhikr() }
-            ) {
+            Surface(shape = RoundedCornerShape(18.dp), color = C.S2, border = BorderStroke(1.dp, C.Gold), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(dayDhikr.cat, color = C.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text(dayDhikr.text, color = C.Tx, fontSize = 17.sp, lineHeight = 27.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text("${dayDhikr.src} — دوس هنا للأذكار", color = C.Dim, fontSize = 12.sp)
+                    Text("${dayDhikr.src} • اضغط تبويب الأذكار للمزيد", color = C.Dim, fontSize = 12.sp)
                 }
             }
         }

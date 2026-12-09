@@ -26,146 +26,84 @@ import java.util.Locale
 
 @Composable
 fun CalendarScreen(state: AppState) {
-    val country = Cities.all[state.cityIndex].country
+    val city = state.city
     var hijriMode by remember { mutableStateOf(false) }
     var monthOffset by remember { mutableIntStateOf(0) }
     val today = remember { Date() }
-    val todayH = remember(country.id, state.hijriOffset) { Hijri.of(today, country, state.hijriOffset) }
+    val todayH = remember(city.countryCode, state.hijriOffset) { Hijri.of(today, city, state.hijriOffset) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Text("التقويم", color = C.Tx, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = { hijriMode = false; monthOffset = 0 }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = if (!hijriMode) C.Gold else C.S1, contentColor = if (!hijriMode) C.OnGold else C.Dim)
-            ) { Text("ميلادي") }
-            Button(
-                onClick = { hijriMode = true; monthOffset = 0 }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = if (hijriMode) C.Gold else C.S1, contentColor = if (hijriMode) C.OnGold else C.Dim)
-            ) { Text("هجري") }
+            Button(onClick = { hijriMode = false; monthOffset = 0 }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = if (!hijriMode) C.Gold else C.S1, contentColor = if (!hijriMode) C.OnGold else C.Dim)) { Text("ميلادي") }
+            Button(onClick = { hijriMode = true; monthOffset = 0 }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = if (hijriMode) C.Gold else C.S1, contentColor = if (hijriMode) C.OnGold else C.Dim)) { Text("هجري") }
         }
         Spacer(Modifier.height(12.dp))
 
-        if (!hijriMode) {
-            val cal = remember(monthOffset) {
-                Calendar.getInstance().apply {
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    add(Calendar.MONTH, monthOffset)
-                }
-            }
-            val y = cal.get(Calendar.YEAR); val m = cal.get(Calendar.MONTH)
-            val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-            val firstDow = cal.get(Calendar.DAY_OF_WEEK) - 1 // الأحد=0
-            val title = "${Hijri.gregMonths[m]} $y"
-            MonthHeader(title, { monthOffset-- }, { monthOffset++ })
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                item { WeekHeader() }
-                item {
-                    Column {
-                        var d = 1
-                        val cells = mutableListOf<Pair<Int?, Int?>>() // (greg, hijriDay)
-                        repeat(firstDow) { cells.add(null to null) }
-                        while (d <= days) { cells.add(d to null); d++ }
-                        cells.chunked(7).forEach { week ->
-                            Row(Modifier.fillMaxWidth()) {
-                                week.forEach { (g, _) ->
-                                    Box(Modifier.weight(1f).heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
-                                        if (g != null) {
-                                            val date = Calendar.getInstance().apply { set(y, m, g) }.time
-                                            val h = Hijri.of(date, country, state.hijriOffset)
-                                            val isToday = g == Calendar.getInstance().get(Calendar.DAY_OF_MONTH) &&
-                                                m == Calendar.getInstance().get(Calendar.MONTH) &&
-                                                y == Calendar.getInstance().get(Calendar.YEAR)
-                                            val isFri = Calendar.getInstance().apply { time = date }.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY
-                                            val isEvent = Hijri.events.any { it.month == h.month && it.day == h.day }
-                                            Column(
-                                                Modifier.clip(RoundedCornerShape(10.dp))
-                                                    .background(if (isToday) C.Gold else Color.Transparent)
-                                                    .padding(4.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally
-                                            ) {
-                                                Text("$g", color = if (isToday) C.OnGold else if (isFri) C.Gold else C.Tx, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                                Text("${h.day}", color = if (isToday) C.OnGold else if (isEvent) C.Gold else C.Dim, fontSize = 11.sp)
-                                            }
-                                        }
-                                    }
+        val cal = remember(monthOffset, hijriMode) { Calendar.getInstance().apply { add(Calendar.MONTH, monthOffset) } }
+        val base = cal.time
+        val h = Hijri.of(base, city, state.hijriOffset)
+        val title = if (hijriMode) "${Hijri.months.getOrElse(h.month - 1) { "" }} ${h.year} هـ" else {
+            val df = SimpleDateFormat("MMMM yyyy", Locale("ar")); df.format(base)
+        }
+        MonthHeader(title, { monthOffset-- }, { monthOffset++ })
+        Spacer(Modifier.height(8.dp))
+        WeekHeader()
+        Spacer(Modifier.height(6.dp))
+
+        val monthCal = Calendar.getInstance().apply { time = base; set(Calendar.DAY_OF_MONTH, 1) }
+        val firstDow = monthCal.get(Calendar.DAY_OF_WEEK) - 1
+        val maxDay = monthCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val cells = mutableListOf<Int?>()
+        repeat(firstDow) { cells.add(null) }
+        for (d in 1..maxDay) cells.add(d)
+        while (cells.size % 7 != 0) cells.add(null)
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(cells.chunked(7)) { week ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    week.forEach { day ->
+                        val cellCal = if (day != null) Calendar.getInstance().apply { time = base; set(Calendar.DAY_OF_MONTH, day) } else null
+                        val isToday = cellCal != null && isSameDay(cellCal.time, today)
+                        val hd = cellCal?.let { Hijri.of(it.time, city, state.hijriOffset) }
+                        Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(if (isToday) C.Gold else C.S1), contentAlignment = Alignment.Center) {
+                            if (day != null && hd != null) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("${if (hijriMode) hd.day else day}", color = if (isToday) C.OnGold else C.Tx, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("${if (hijriMode) day else hd.day}", color = if (isToday) C.OnGold else C.Dim, fontSize = 9.sp)
                                 }
                             }
                         }
                     }
                 }
-                val monthEvents = (1..days).mapNotNull { dd ->
-                    val date = Calendar.getInstance().apply { set(y, m, dd) }.time
-                    val h = Hijri.of(date, country, state.hijriOffset)
-                    Hijri.events.firstOrNull { it.month == h.month && it.day == h.day }?.let { ev -> ev to dd }
-                }
-                if (monthEvents.isNotEmpty()) {
-                    item { Text("مناسبات الشهر", color = C.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
-                    items(monthEvents) { (ev, dd) ->
-                        Surface(shape = RoundedCornerShape(12.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(12.dp)) {
-                                Text(ev.name, color = C.Tx, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                                Text("$dd ${Hijri.gregMonths[m]}", color = C.Dim, fontSize = 13.sp)
-                            }
-                        }
-                    }
-                }
             }
-        } else {
-            var hy = todayH.year; var hm = todayH.month
-            var off = monthOffset
-            while (off > 0) { hm++; if (hm > 12) { hm = 1; hy++ }; off-- }
-            while (off < 0) { hm--; if (hm < 1) { hm = 12; hy-- }; off++ }
-            val days = Hijri.daysInMonth(hy, hm, country)
-            val firstGreg = Hijri.gregorianOf(hy, hm, 1, country)
-            val firstDow = Calendar.getInstance().apply { time = firstGreg }.get(Calendar.DAY_OF_WEEK) - 1
-            MonthHeader("${Hijri.months[hm - 1]} $hy هـ", { monthOffset-- }, { monthOffset++ })
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                item { WeekHeader() }
-                item {
-                    Column {
-                        val cells = mutableListOf<Int?>()
-                        repeat(firstDow) { cells.add(null) }
-                        for (dd in 1..days) cells.add(dd)
-                        cells.chunked(7).forEach { week ->
-                            Row(Modifier.fillMaxWidth()) {
-                                week.forEach { dd ->
-                                    Box(Modifier.weight(1f).heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
-                                        if (dd != null) {
-                                            val isToday = dd == todayH.day && hm == todayH.month && hy == todayH.year
-                                            val isEvent = Hijri.events.any { it.month == hm && it.day == dd }
-                                            val gDate = Date(firstGreg.time + (dd - 1) * 86_400_000L)
-                                            val isFri = Calendar.getInstance().apply { time = gDate }.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY
-                                            Column(
-                                                Modifier.clip(RoundedCornerShape(10.dp))
-                                                    .background(if (isToday) C.Gold else Color.Transparent)
-                                                    .padding(4.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally
-                                            ) {
-                                                Text("$dd", color = if (isToday) C.OnGold else if (isFri) C.Gold else C.Tx, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                                Text("${SimpleDateFormat("d", Locale.US).format(gDate)}", color = if (isToday) C.OnGold else if (isEvent) C.Gold else C.Dim, fontSize = 11.sp)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                val evts = Hijri.eventsOf(hy, hm)
-                if (evts.isNotEmpty()) {
-                    item { Text("مناسبات ${Hijri.months[hm - 1]}", color = C.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
-                    items(evts) { ev ->
-                        Surface(shape = RoundedCornerShape(12.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(12.dp)) {
-                                Text(ev.name, color = C.Tx, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                                Text("${ev.day} ${Hijri.months[hm - 1]}", color = C.Dim, fontSize = 13.sp)
-                            }
-                        }
+            item {
+                Spacer(Modifier.height(10.dp))
+                val events = Hijri.eventsOf(h.month, h.day)
+                val monthEvents = Hijri.events.filter { it.month == h.month }
+                Text("مناسبات الشهر", color = C.Tx, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                if (monthEvents.isEmpty()) Text("لا توجد مناسبات معروفة لهذا الشهر.", color = C.Dim)
+            }
+            items(Hijri.events.filter { it.month == h.month }) { ev ->
+                Surface(shape = RoundedCornerShape(12.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${ev.day} ${Hijri.months.getOrElse(ev.month - 1) { "" }}", color = C.Gold, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(10.dp))
+                        Text(ev.name, color = C.Tx)
                     }
                 }
             }
         }
     }
+}
+
+private fun isSameDay(a: Date, b: Date): Boolean {
+    val ca = Calendar.getInstance().apply { time = a }
+    val cb = Calendar.getInstance().apply { time = b }
+    return ca.get(Calendar.YEAR) == cb.get(Calendar.YEAR) && ca.get(Calendar.DAY_OF_YEAR) == cb.get(Calendar.DAY_OF_YEAR)
 }
 
 @Composable

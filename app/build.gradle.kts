@@ -1,4 +1,4 @@
-import java.io.File
+﻿import java.io.File
 import java.net.URL
 
 plugins {
@@ -6,7 +6,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// بيانات الأذكار والسبحة بتتنزل وقت البناء من ريبو الويب (من غير ما نرفعها هنا)
 val webData = layout.buildDirectory.dir("generated/webdata")
 val fetchWebData = tasks.register("fetchWebData") {
     val outDir = webData.get().asFile
@@ -76,4 +75,5 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.2.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.2.1")
     implementation("androidx.media3:media3-session:1.2.1")
+    implementation("com.google.android.gms:play-services-location:21.2.0")
 }

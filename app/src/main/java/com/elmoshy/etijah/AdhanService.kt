@@ -1,4 +1,4 @@
-package com.elmoshy.etijah
+﻿package com.elmoshy.etijah
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,7 +16,6 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 
-/** بيشغّل الأذان بصوت المؤذن المختار كخدمة foreground عشان يكمل والتطبيق مقفول */
 class AdhanService : Service() {
     private var player: MediaPlayer? = null
 
@@ -25,14 +24,14 @@ class AdhanService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         val idx = intent?.getIntExtra("prayer", -1) ?: -1
-        val title = if (idx in 0..4) "حان الآن موعد أذان ${PrayerEngine.prayerNames[idx]}" else "اختبار الأذان"
+        val title = if (idx in 0..4) "حان الآن موعد صلاة ${PrayerEngine.prayerNames[idx]}" else "تنبيه الأذان"
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })
         val stop = PendingIntent.getService(this, 2, Intent(this, AdhanService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         val open = PendingIntent.getActivity(this, 3, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(title).setContentText("اتجاه الهدى")
+            .setContentTitle(title).setContentText("اضغط لإيقاف الأذان")
             .setContentIntent(open).addAction(0, "إيقاف", stop)
             .setOngoing(true).setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH).build()
@@ -55,7 +54,7 @@ class AdhanService : Service() {
                 setOnErrorListener { _, _, _ -> stopSelf(); true }
                 prepare(); start()
             }
-        } catch (e: Exception) { stopSelf() }
+        } catch (_: Exception) { stopSelf() }
     }
 
     override fun onDestroy() { player?.release(); player = null; super.onDestroy() }

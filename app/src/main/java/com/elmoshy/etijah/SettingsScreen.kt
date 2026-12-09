@@ -1,7 +1,6 @@
-package com.elmoshy.etijah
+﻿package com.elmoshy.etijah
 
 import android.content.Intent
-import android.media.MediaPlayer
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
@@ -14,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,11 +24,11 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import java.util.Date
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(state: AppState) {
     val ctx = LocalContext.current
@@ -47,27 +45,102 @@ fun SettingsScreen(state: AppState) {
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    var group by remember { mutableStateOf("eg") }
-    var player by remember { mutableStateOf<MediaPlayer?>(null) }
-    DisposableEffect(Unit) { onDispose { player?.release() } }
-    var cityMenu by remember { mutableStateOf(false) }
+
+    val countries = remember { LocationRepo.countries(ctx) }
+    var countryExpanded by remember { mutableStateOf(false) }
+    var cityExpanded by remember { mutableStateOf(false) }
+    var countryQuery by remember { mutableStateOf("") }
     var cityQuery by remember { mutableStateOf("") }
+    val selectedCountry = countries.firstOrNull { it.code == state.city.countryCode } ?: countries.firstOrNull()
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("إعدادات الأذان", color = C.Tx, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
 
         item {
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, if (ignoring) Color(0x10FFFFFF) else C.Gold), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("الموقع", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("اختر الدولة ثم المدينة (أو اسمح بالموقع ليتم الاختيار تلقائيًا).", color = C.Dim, fontSize = 13.sp)
+
+                    ExposedDropdownMenuBox(expanded = countryExpanded, onExpandedChange = { countryExpanded = it }) {
+                        OutlinedTextField(
+                            value = selectedCountry?.let { "${it.ar} (${it.name})" } ?: state.city.countryName,
+                            onValueChange = {}, readOnly = true, label = { Text("الدولة") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Gold, focusedLabelColor = C.Gold, focusedTextColor = C.Tx, unfocusedTextColor = C.Tx)
+                        )
+                        ExposedDropdownMenu(expanded = countryExpanded, onDismissRequest = { countryExpanded = false }) {
+                            OutlinedTextField(
+                                value = countryQuery, onValueChange = { countryQuery = it },
+                                placeholder = { Text("ابحث عن دولة") }, modifier = Modifier.padding(8.dp).fillMaxWidth(), singleLine = true
+                            )
+                            val filtered = countries.filter { countryQuery.isBlank() || it.ar.contains(countryQuery, true) || it.name.contains(countryQuery, true) || it.code.contains(countryQuery, true) }.take(200)
+                            filtered.forEach { c ->
+                                DropdownMenuItem(text = { Text("${c.ar} (${c.name})") }, onClick = {
+                                    val first = c.cities.firstOrNull()
+                                    if (first != null) state.setCity(LocationRepo.toCity(c, first))
+                                    AdhanScheduler.scheduleNext(ctx)
+                                    countryExpanded = false; countryQuery = ""
+                                })
+                            }
+                        }
+                    }
+
+                    ExposedDropdownMenuBox(expanded = cityExpanded, onExpandedChange = { cityExpanded = it }) {
+                        OutlinedTextField(
+                            value = state.city.name,
+                            onValueChange = {}, readOnly = true, label = { Text("المدينة") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cityExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Gold, focusedLabelColor = C.Gold, focusedTextColor = C.Tx, unfocusedTextColor = C.Tx)
+                        )
+                        ExposedDropdownMenu(expanded = cityExpanded, onDismissRequest = { cityExpanded = false }) {
+                            OutlinedTextField(
+                                value = cityQuery, onValueChange = { cityQuery = it },
+                                placeholder = { Text("ابحث عن مدينة") }, modifier = Modifier.padding(8.dp).fillMaxWidth(), singleLine = true
+                            )
+                            val list = (selectedCountry?.cities ?: emptyList())
+                                .filter { cityQuery.isBlank() || it.name.contains(cityQuery, true) }
+                                .take(300)
+                            list.forEach { cl ->
+                                DropdownMenuItem(text = { Text(cl.name) }, onClick = {
+                                    val c = selectedCountry ?: return@DropdownMenuItem
+                                    state.setCity(LocationRepo.toCity(c, cl))
+                                    AdhanScheduler.scheduleNext(ctx)
+                                    cityExpanded = false; cityQuery = ""
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("نظام الوقت", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (state.use24h) "24 ساعة" else "12 ساعة", color = C.Dim, fontSize = 13.sp)
+                    }
+                    Switch(checked = state.use24h, onCheckedChange = { state.setUse24h(it) }, colors = SwitchDefaults.colors(checkedTrackColor = C.Gold))
+                }
+            }
+        }
+
+        item {
+            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, if (ignoring) C.Edge else C.Gold), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(if (ignoring) Icons.Rounded.CheckCircle else Icons.Rounded.BatteryAlert, null, tint = C.Gold, modifier = Modifier.size(28.dp))
                         Column {
-                            Text(if (ignoring) "توفير البطارية متعطل للتطبيق" else "توفير البطارية ممكن يأخّر الأذان", color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            if (!ignoring) Text("عطّله للتطبيق عشان الأذان يتنبه في وقته بالظبط", color = C.Dim, fontSize = 13.sp)
+                            Text(if (ignoring) "تعمل بدون تقييد بطارية" else "البطارية قد تمنع الأذان", color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            if (!ignoring) Text("اسمح للتطبيق بالعمل في الخلفية ليصل الأذان في وقته.", color = C.Dim, fontSize = 13.sp)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!ignoring) Button(onClick = { BatteryHelper.request(ctx) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("تعطيل توفير البطارية") }
+                        if (!ignoring) Button(onClick = { BatteryHelper.request(ctx) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("السماح") }
                         OutlinedButton(onClick = { BatteryHelper.appDetails(ctx) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("إعدادات التطبيق", color = C.Gold) }
                     }
                 }
@@ -77,79 +150,19 @@ fun SettingsScreen(state: AppState) {
         if (!exactAlarm) item {
             Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Gold), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("المنبهات الدقيقة مقفولة", color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("فعّلها عشان الأذان يتنبه في وقته بالظبط", color = C.Dim, fontSize = 13.sp)
-                    Button(
-                        onClick = {
-                            runCatching {
-                                ctx.startActivity(
-                                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}"))
-                                )
-                            }
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text("تفعيل المنبهات الدقيقة") }
+                    Text("إذن المنبهات الدقيقة مطلوب", color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("بدونه قد يتأخر الأذان على بعض الأجهزة.", color = C.Dim, fontSize = 13.sp)
+                    Button(onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}"))) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("تفعيل المنبهات الدقيقة") }
                 }
             }
         }
 
         item {
-            OutlinedButton(onClick = { cityMenu = true; cityQuery = "" }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text("المدينة: ${Cities.all[state.cityIndex].name} — ${Cities.all[state.cityIndex].country.name}", color = C.Tx, fontSize = 16.sp)
-            }
-            if (cityMenu) {
-                AlertDialog(
-                    onDismissRequest = { cityMenu = false },
-                    confirmButton = { TextButton(onClick = { cityMenu = false }) { Text("إغلاق", color = C.Gold) } },
-                    containerColor = C.S1,
-                    title = { Text("اختر المدينة", color = C.Tx) },
-                    text = {
-                        Column(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-                            OutlinedTextField(
-                                value = cityQuery, onValueChange = { cityQuery = it },
-                                placeholder = { Text("ابحث عن مدينة أو دولة", color = C.Dim) },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = C.Tx, unfocusedTextColor = C.Tx,
-                                    focusedBorderColor = C.Gold, unfocusedBorderColor = Color(0x20FFFFFF)
-                                ),
-                                singleLine = true
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            val filtered = Cities.all.withIndex().filter { (_, c) ->
-                                cityQuery.isBlank() || c.name.contains(cityQuery.trim()) || c.country.name.contains(cityQuery.trim())
-                            }
-                            LazyColumn {
-                                items(filtered) { (i, c) ->
-                                    val selected = i == state.cityIndex
-                                    Row(
-                                        Modifier.fillMaxWidth()
-                                            .clickable { state.selectCity(i); cityMenu = false; AdhanScheduler.scheduleNext(ctx) }
-                                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            "${c.name} — ${c.country.name}",
-                                            color = if (selected) C.Gold else C.Tx, fontSize = 16.sp,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = C.Gold, modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                )
-            }
-        }
-
-        item {
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("تذكير قبل الصلاة", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("إشعار بيوصلك قبل الأذان بالدقائق اللي تختارها", color = C.Dim, fontSize = 13.sp)
+                    Text("تذكير قبل الأذان", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf(0 to "مقفول", 5 to "5د", 10 to "10د", 15 to "15د", 20 to "20د").forEach { (v, label) ->
+                        listOf(0 to "إيقاف", 5 to "5 د", 10 to "10 د", 15 to "15 د", 20 to "20 د").forEach { (v, label) ->
                             val on = state.reminderMinutes == v
                             Button(
                                 onClick = { state.setReminder(v); AdhanScheduler.scheduleNext(ctx) },
@@ -164,23 +177,16 @@ fun SettingsScreen(state: AppState) {
         }
 
         item {
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("إزاحة المواقيت (دقائق)", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("زوّد أو قلّل وقت كل صلاة عن الحساب لو مدينتك بتفرق بدقايق", color = C.Dim, fontSize = 13.sp)
+                    Text("تعديل المواقيت (دقائق)", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("قدّم أو أخّر وقت كل صلاة حسب الرؤية المحلية.", color = C.Dim, fontSize = 13.sp)
                     PrayerEngine.prayerNames.forEachIndexed { i, name ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(name, color = C.Tx, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { state.adjustOffset(i, -1); AdhanScheduler.scheduleNext(ctx) }) {
-                                Icon(Icons.Rounded.Remove, "دقيقة أقل", tint = C.Gold)
-                            }
-                            Text(
-                                if (state.offsets[i] > 0) "+${state.offsets[i]}" else "${state.offsets[i]}",
-                                color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold
-                            )
-                            IconButton(onClick = { state.adjustOffset(i, 1); AdhanScheduler.scheduleNext(ctx) }) {
-                                Icon(Icons.Rounded.Add, "دقيقة أكثر", tint = C.Gold)
-                            }
+                            IconButton(onClick = { state.adjustOffset(i, -1); AdhanScheduler.scheduleNext(ctx) }) { Icon(Icons.Rounded.Remove, "إنقاص", tint = C.Gold) }
+                            Text(if (state.offsets[i] > 0) "+${state.offsets[i]}" else "${state.offsets[i]}", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { state.adjustOffset(i, 1); AdhanScheduler.scheduleNext(ctx) }) { Icon(Icons.Rounded.Add, "زيادة", tint = C.Gold) }
                         }
                     }
                 }
@@ -188,68 +194,20 @@ fun SettingsScreen(state: AppState) {
         }
 
         item {
-            val country = Cities.all[state.cityIndex].country
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
+            val city = state.city
+            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("الحساب والتقويم", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    InfoRow("طريقة المواقيت", country.methodName)
-                    InfoRow("التقويم الهجري", country.hijriName)
-                    InfoRow("تاريخ اليوم", Hijri.format(Date(), country, state.hijriOffset))
+                    Text("التقويم الهجري", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    InfoRow("طريقة الحساب", city.methodName)
+                    InfoRow("تاريخ اليوم", Hijri.format(Date(), city, state.hijriOffset))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("تعديل التاريخ", color = C.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { state.adjustHijri(-1) }, enabled = state.hijriOffset > -2) {
-                            Icon(Icons.Rounded.Remove, "يوم أقل", tint = C.Gold)
-                        }
+                        Text("تعديل الهجري (أيام)", color = C.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { state.adjustHijri(-1) }, enabled = state.hijriOffset > -2) { Icon(Icons.Rounded.Remove, "يوم أقل", tint = C.Gold) }
                         Text(if (state.hijriOffset > 0) "+${state.hijriOffset}" else "${state.hijriOffset}", color = C.Tx, fontSize = 15.sp)
-                        IconButton(onClick = { state.adjustHijri(1) }, enabled = state.hijriOffset < 2) {
-                            Icon(Icons.Rounded.Add, "يوم أكثر", tint = C.Gold)
-                        }
+                        IconButton(onClick = { state.adjustHijri(1) }, enabled = state.hijriOffset < 2) { Icon(Icons.Rounded.Add, "يوم أكثر", tint = C.Gold) }
                     }
                 }
             }
-        }
-
-        item {
-            Text("صوت الأذان", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf("eg" to "مصر", "sa" to "السعودية").forEach { (g, label) ->
-                    val on = group == g
-                    Button(
-                        onClick = { group = g }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = if (on) C.Gold else C.S1, contentColor = if (on) C.OnGold else C.Dim)
-                    ) { Text(label) }
-                }
-            }
-        }
-
-        items(Voices.all.filter { it.group == group }) { v ->
-            val res = Voices.resId(ctx, v.id)
-            val available = res != 0
-            val selected = state.voice == v.id
-            Surface(
-                shape = RoundedCornerShape(16.dp), color = if (selected) C.S2 else C.S1,
-                border = BorderStroke(1.dp, if (selected) C.Gold else Color(0x10FFFFFF)),
-                modifier = Modifier.fillMaxWidth().clickable(enabled = available) { state.selectVoice(v.id) }
-            ) {
-                Row(Modifier.padding(horizontal = 6.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = selected, onClick = null, enabled = available, colors = RadioButtonDefaults.colors(selectedColor = C.Gold), modifier = Modifier.padding(horizontal = 8.dp))
-                    Text(v.name, color = if (available) C.Tx else C.Dim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (available) {
-                        IconButton(onClick = {
-                            player?.release()
-                            player = MediaPlayer.create(ctx, res)?.also { it.start() }
-                        }) { Icon(Icons.Rounded.PlayArrow, "سماع", tint = C.Tx) }
-                    } else Text("غير مرفوع", color = C.Dim, fontSize = 12.sp, modifier = Modifier.padding(end = 12.dp))
-                }
-            }
-        }
-
-        item {
-            Button(
-                onClick = { ContextCompat.startForegroundService(ctx, Intent(ctx, AdhanService::class.java)) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-            ) { Text("اختبار الأذان", fontSize = 16.sp) }
         }
     }
 }

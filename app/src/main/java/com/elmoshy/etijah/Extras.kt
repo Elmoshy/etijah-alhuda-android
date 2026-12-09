@@ -1,4 +1,4 @@
-package com.elmoshy.etijah
+﻿package com.elmoshy.etijah
 
 import android.content.Context
 import android.hardware.Sensor
@@ -12,7 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,12 +46,11 @@ data class Dhikr(val text: String, val count: Int, val src: String)
 data class AdhkarCat(val title: String, val items: List<Dhikr>)
 data class TasbihPreset(val ar: String, val n: Int)
 
-/** بيانات الأذكار والسبحة: الملف بيتنزل وقت البناء من ريبو الويب (راجع build.gradle.kts) */
 object AssetData {
     private fun source(ctx: Context): String? = try {
         ctx.assets.open("adhkar_data.js").bufferedReader().use { it.readText() }
             .lines().filterNot { it.trimStart().startsWith("//") }.joinToString("\n")
-    } catch (e: Exception) { null }
+    } catch (_: Exception) { null }
 
     private fun array(src: String, name: String): JSONArray? {
         val k = src.indexOf("const $name")
@@ -63,9 +61,8 @@ object AssetData {
         var i = s
         while (i < src.length) {
             val ch = src[i]
-            if (inStr) {
-                if (ch == '\\') i++ else if (ch == '"') inStr = false
-            } else if (ch == '"') inStr = true
+            if (inStr) { if (ch == '\\') i++ else if (ch == '"') inStr = false }
+            else if (ch == '"') inStr = true
             else if (ch == '[') depth++
             else if (ch == ']') { depth--; if (depth == 0) break }
             i++
@@ -73,7 +70,7 @@ object AssetData {
         val raw = src.substring(s, minOf(i + 1, src.length))
             .replace(Regex("([{,]\\s*)([A-Za-z_][A-Za-z0-9_]*)\\s*:"), "$1\"$2\":")
             .replace(Regex(",(\\s*[}\\]])"), "$1")
-        return try { JSONArray(raw) } catch (e: Exception) { null }
+        return try { JSONArray(raw) } catch (_: Exception) { null }
     }
 
     fun adhkar(ctx: Context): List<AdhkarCat> {
@@ -107,8 +104,8 @@ fun AdhkarScreen() {
     val idx = open
     if (idx == null || idx !in cats.indices) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("الأذكار", color = C.Tx, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-            if (cats.isEmpty()) item { Text("بيانات الأذكار غير متوفرة في هذه النسخة", color = C.Dim) }
+            item { Text("الأذكار", color = C.Tx, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+            if (cats.isEmpty()) item { Text("تعذر تحميل الأذكار. تحقق من الاتصال.", color = C.Dim) }
             itemsIndexed(cats) { i, c ->
                 EhCard(Modifier.clickable { open = i }) {
                     Row(Modifier.padding(horizontal = 16.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -149,10 +146,7 @@ fun TasbihScreen() {
     val ctx = LocalContext.current
     val sp = remember { ctx.getSharedPreferences("etijah", Context.MODE_PRIVATE) }
     val presets = remember { AssetData.tasbih(ctx) }
-    if (presets.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("بيانات السبحة غير متوفرة في هذه النسخة", color = C.Dim) }
-        return
-    }
+    if (presets.isEmpty()) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("تعذر تحميل بيانات السبحة.", color = C.Dim) }; return }
     var idx by remember { mutableIntStateOf(sp.getInt("ts_idx", 0).coerceIn(0, presets.lastIndex)) }
     var count by remember { mutableIntStateOf(sp.getInt("ts_count", 0)) }
     val haptic = LocalHapticFeedback.current
@@ -160,24 +154,18 @@ fun TasbihScreen() {
     fun save() { sp.edit().putInt("ts_idx", idx).putInt("ts_count", count).apply() }
 
     Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("السبحة", color = C.Tx, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+        Text("السبحة", color = C.Tx, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(presets) { i, t ->
                 val on = i == idx
-                Button(
-                    onClick = { idx = i; count = 0; save() }, modifier = Modifier.heightIn(min = 44.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = if (on) C.Gold else C.S1, contentColor = if (on) C.OnGold else C.Dim)
-                ) { Text(t.ar) }
+                Button(onClick = { idx = i; count = 0; save() }, modifier = Modifier.heightIn(min = 44.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (on) C.Gold else C.S1, contentColor = if (on) C.OnGold else C.Dim)) { Text(t.ar) }
             }
         }
         Text(p.ar, color = C.Tx, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Box(Modifier.size(240.dp).clip(CircleShape).clickable {
-            if (count < p.n) { count++; save(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
-        }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(240.dp).clip(CircleShape).clickable { if (count < p.n) { count++; save(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) } }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                val w = 10.dp.toPx()
-                val tl = Offset(w / 2, w / 2)
-                val sz = Size(size.width - w, size.height - w)
+                val w = 10.dp.toPx(); val tl = Offset(w / 2, w / 2); val sz = Size(size.width - w, size.height - w)
                 drawArc(Color(0x14FFFFFF), 0f, 360f, false, topLeft = tl, size = sz, style = Stroke(w, cap = StrokeCap.Round))
                 drawArc(C.Gold, -90f, 360f * (count.toFloat() / p.n), false, topLeft = tl, size = sz, style = Stroke(w, cap = StrokeCap.Round))
             }
@@ -186,7 +174,7 @@ fun TasbihScreen() {
                 Text("من ${p.n}", color = C.Dim, fontSize = 15.sp)
             }
         }
-        OutlinedButton(onClick = { count = 0; save() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("تصفير", color = C.Gold) }
+        OutlinedButton(onClick = { count = 0; save() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("إعادة", color = C.Gold) }
     }
 }
 
@@ -202,21 +190,17 @@ fun qiblaBearing(lat: Double, lng: Double): Float {
 @Composable
 fun QiblaScreen(state: AppState) {
     val ctx = LocalContext.current
-    val city = Cities.all[state.cityIndex]
-    val bearing = remember(state.cityIndex) { qiblaBearing(city.lat, city.lng) }
+    val city = state.city
+    val bearing = remember(city.lat, city.lng) { qiblaBearing(city.lat, city.lng) }
     var heading by remember { mutableFloatStateOf(0f) }
     var hasSensor by remember { mutableStateOf(true) }
     DisposableEffect(Unit) {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        if (sensor == null) {
-            hasSensor = false
-            onDispose { }
-        } else {
+        if (sensor == null) { hasSensor = false; onDispose { } } else {
             val l = object : SensorEventListener {
                 override fun onSensorChanged(e: SensorEvent) {
-                    val r = FloatArray(9)
-                    val o = FloatArray(3)
+                    val r = FloatArray(9); val o = FloatArray(3)
                     SensorManager.getRotationMatrixFromVector(r, e.values)
                     SensorManager.getOrientation(r, o)
                     heading = ((Math.toDegrees(o[0].toDouble()) + 360) % 360).toFloat()
@@ -231,30 +215,20 @@ fun QiblaScreen(state: AppState) {
     val aligned = hasSensor && kotlin.math.abs(diff) < 5f
 
     Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("القبلة", color = C.Tx, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+        Text("القبلة", color = C.Tx, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
         Text("${city.name} — اتجاه القبلة ${bearing.toInt()}° من الشمال", color = C.Dim, fontSize = 15.sp)
         Box(Modifier.size(280.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                val w = 6.dp.toPx()
-                drawCircle(Color(0x14FFFFFF), radius = size.minDimension / 2 - w, style = Stroke(w))
+                val w = 6.dp.toPx(); drawCircle(Color(0x14FFFFFF), radius = size.minDimension / 2 - w, style = Stroke(w))
                 val c = Offset(size.width / 2, size.height / 2)
                 rotate(bearing - heading, c) {
-                    val a = Path().apply {
-                        moveTo(c.x, c.y - size.height * 0.42f)
-                        lineTo(c.x - 22.dp.toPx(), c.y + 10.dp.toPx())
-                        lineTo(c.x, c.y)
-                        lineTo(c.x + 22.dp.toPx(), c.y + 10.dp.toPx())
-                        close()
-                    }
+                    val a = Path().apply { moveTo(c.x, c.y - size.height * 0.42f); lineTo(c.x - 22.dp.toPx(), c.y + 10.dp.toPx()); lineTo(c.x, c.y); lineTo(c.x + 22.dp.toPx(), c.y + 10.dp.toPx()); close() }
                     drawPath(a, if (aligned) Color(0xFF7BD88F) else C.Gold)
                 }
                 drawCircle(C.S2, radius = 10.dp.toPx(), center = c)
             }
         }
-        Text(
-            if (!hasSensor) "الجهاز مفيهوش حساس اتجاه" else if (aligned) "أنت في اتجاه القبلة" else "لف الموبايل لحد ما السهم يبقى لفوق",
-            color = if (aligned) Color(0xFF7BD88F) else C.Dim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold
-        )
+        Text(if (!hasSensor) "مستشعر البوصلة غير متاح على هذا الجهاز" else if (aligned) "أنت تواجه القبلة الآن" else "لف الهاتف حتى تتجه السهم للأعلى", color = if (aligned) Color(0xFF7BD88F) else C.Dim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -268,14 +242,14 @@ fun MoreScreen(state: AppState) {
         "calendar" -> CalendarScreen(state)
         "adhan" -> SettingsScreen(state)
         else -> LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("المزيد", color = C.Tx, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+            item { Text("المزيد", color = C.Tx, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
             val entries: List<Triple<String, String, ImageVector>> = listOf(
-                Triple("adhan", "إعدادات الأذان", Icons.Rounded.Settings),
-                Triple("calendar", "التقويم", Icons.Rounded.CalendarMonth),
+                Triple("adhan", "إعدادات الأذان والموقع", Icons.Rounded.Settings),
+                Triple("calendar", "التقويم الهجري", Icons.Rounded.CalendarMonth),
                 Triple("tasbih", "السبحة", Icons.Rounded.Star),
-                Triple("qibla", "القبلة", Icons.Rounded.Explore)
+                Triple("qibla", "اتجاه القبلة", Icons.Rounded.Explore)
             )
-            items(entries) { (key, label, icon) ->
+            itemsIndexed(entries) { _, (key, label, icon) ->
                 EhCard(Modifier.clickable { page = key }) {
                     Row(Modifier.padding(horizontal = 16.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Icon(icon, null, tint = C.Gold)
