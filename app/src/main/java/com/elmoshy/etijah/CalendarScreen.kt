@@ -37,11 +37,11 @@ fun CalendarScreen(state: AppState) {
             Button(
                 onClick = { hijriMode = false; monthOffset = 0 }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = if (!hijriMode) C.Gold else C.S1, contentColor = if (!hijriMode) C.OnGold else C.Dim)
-            ) { Text("┘à┘è┘ä╪º╪»┘è") }
+            ) { Text("ميلادي") }
             Button(
                 onClick = { hijriMode = true; monthOffset = 0 }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = if (hijriMode) C.Gold else C.S1, contentColor = if (hijriMode) C.OnGold else C.Dim)
-            ) { Text("┘ç╪¼╪▒┘è") }
+            ) { Text("هجري") }
         }
         Spacer(Modifier.height(12.dp))
 
@@ -54,7 +54,7 @@ fun CalendarScreen(state: AppState) {
             }
             val y = cal.get(Calendar.YEAR); val m = cal.get(Calendar.MONTH)
             val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-            val firstDow = cal.get(Calendar.DAY_OF_WEEK) - 1 // ╪º┘ä╪ú╪¡╪»=0
+            val firstDow = cal.get(Calendar.DAY_OF_WEEK) - 1 // الأحد=0
             val title = "${Hijri.gregMonths[m]} $y"
             MonthHeader(title, { monthOffset-- }, { monthOffset++ })
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -99,7 +99,7 @@ fun CalendarScreen(state: AppState) {
                     Hijri.events.firstOrNull { it.month == h.month && it.day == h.day }?.let { ev -> ev to dd }
                 }
                 if (monthEvents.isNotEmpty()) {
-                    item { Text("┘à┘å╪º╪│╪¿╪º╪¬ ╪º┘ä╪┤┘ç╪▒", color = C.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
+                    item { Text("مناسبات الشهر", color = C.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
                     items(monthEvents) { (ev, dd) ->
                         Surface(shape = RoundedCornerShape(12.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(12.dp)) {
@@ -118,7 +118,7 @@ fun CalendarScreen(state: AppState) {
             val days = Hijri.daysInMonth(hy, hm, country)
             val firstGreg = Hijri.gregorianOf(hy, hm, 1, country)
             val firstDow = Calendar.getInstance().apply { time = firstGreg }.get(Calendar.DAY_OF_WEEK) - 1
-            MonthHeader("${Hijri.months[hm - 1]} $hy ┘ç┘Ç", { monthOffset-- }, { monthOffset++ })
+            MonthHeader("${Hijri.months[hm - 1]} $hy هـ", { monthOffset-- }, { monthOffset++ })
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item { WeekHeader() }
                 item {
@@ -153,7 +153,7 @@ fun CalendarScreen(state: AppState) {
                 }
                 val evts = Hijri.eventsOf(hy, hm)
                 if (evts.isNotEmpty()) {
-                    item { Text("┘à┘å╪º╪│╪¿╪º╪¬ ${Hijri.months[hm - 1]}", color = C.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
+                    item { Text("مناسبات ${Hijri.months[hm - 1]}", color = C.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
                     items(evts) { ev ->
                         Surface(shape = RoundedCornerShape(12.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(12.dp)) {
@@ -171,16 +171,16 @@ fun CalendarScreen(state: AppState) {
 @Composable
 private fun MonthHeader(title: String, onPrev: () -> Unit, onNext: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onPrev) { Icon(Icons.Rounded.KeyboardArrowRight, "╪º┘ä╪┤┘ç╪▒ ╪º┘ä╪│╪º╪¿┘é", tint = C.Gold) }
+        IconButton(onClick = onPrev) { Icon(Icons.Rounded.KeyboardArrowRight, "الشهر السابق", tint = C.Gold) }
         Text(title, color = C.Tx, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-        IconButton(onClick = onNext) { Icon(Icons.Rounded.KeyboardArrowLeft, "╪º┘ä╪┤┘ç╪▒ ╪º┘ä╪¬╪º┘ä┘è", tint = C.Gold) }
+        IconButton(onClick = onNext) { Icon(Icons.Rounded.KeyboardArrowLeft, "الشهر التالي", tint = C.Gold) }
     }
 }
 
 @Composable
 private fun WeekHeader() {
     Row(Modifier.fillMaxWidth()) {
-        listOf("╪ú╪¡╪»", "╪º╪½┘å┘è┘å", "╪½┘ä╪º╪½╪º╪í", "╪ú╪▒╪¿╪╣╪º╪í", "╪«┘à┘è╪│", "╪¼┘à╪╣╪⌐", "╪│╪¿╪¬").forEach { d ->
+        listOf("أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت").forEach { d ->
             Text(d, color = C.Dim, fontSize = 12.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
         }
     }
