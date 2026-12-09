@@ -79,7 +79,7 @@ fun SettingsScreen(state: AppState) {
                             filtered.forEach { c ->
                                 DropdownMenuItem(text = { Text("${c.ar} (${c.name})") }, onClick = {
                                     val first = c.cities.firstOrNull()
-                                    if (first != null) state.setCity(LocationRepo.toCity(c, first))
+                                    if (first != null) state.updateCity(LocationRepo.toCity(c, first))
                                     AdhanScheduler.scheduleNext(ctx)
                                     countryExpanded = false; countryQuery = ""
                                 })
@@ -106,7 +106,7 @@ fun SettingsScreen(state: AppState) {
                             list.forEach { cl ->
                                 DropdownMenuItem(text = { Text(cl.name) }, onClick = {
                                     val c = selectedCountry ?: return@DropdownMenuItem
-                                    state.setCity(LocationRepo.toCity(c, cl))
+                                    state.updateCity(LocationRepo.toCity(c, cl))
                                     AdhanScheduler.scheduleNext(ctx)
                                     cityExpanded = false; cityQuery = ""
                                 })
@@ -124,7 +124,7 @@ fun SettingsScreen(state: AppState) {
                         Text("نظام الوقت", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Text(if (state.use24h) "24 ساعة" else "12 ساعة", color = C.Dim, fontSize = 13.sp)
                     }
-                    Switch(checked = state.use24h, onCheckedChange = { state.setUse24h(it) }, colors = SwitchDefaults.colors(checkedTrackColor = C.Gold))
+                    Switch(checked = state.use24h, onCheckedChange = { state.updateUse24h(it) }, colors = SwitchDefaults.colors(checkedTrackColor = C.Gold))
                 }
             }
         }
