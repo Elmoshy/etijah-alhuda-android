@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -64,7 +65,7 @@ fun EtijahApp() {
     val ctx = LocalContext.current
     val state = remember { AppState(Prefs(ctx)) }
     var tab by remember { mutableIntStateOf(0) }
-    val radio = rememberRadio()
+    val hub = rememberHub()
 
     val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -79,14 +80,14 @@ fun EtijahApp() {
             containerColor = Color.Transparent,
             floatingActionButton = {
                 ExtendedFloatingActionButton(
-                    onClick = { radio.toggle() }, containerColor = C.Gold, contentColor = C.OnGold,
-                    icon = { Icon(if (radio.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null) },
-                    text = { Text(if (radio.playing) "إيقاف الإذاعة" else "إذاعة القرآن الكريم — القاهرة", fontSize = 13.sp) }
+                    onClick = { hub.toggleRadio() }, containerColor = C.Gold, contentColor = C.OnGold,
+                    icon = { Icon(if (hub.radioPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null) },
+                    text = { Text(if (hub.radioPlaying) "إيقاف الإذاعة" else "إذاعة القرآن الكريم — القاهرة", fontSize = 13.sp) }
                 )
             },
             bottomBar = {
                 NavigationBar(containerColor = C.S1) {
-                    listOf(Icons.Rounded.Home to "الرئيسية", Icons.Rounded.MenuBook to "الأذكار", Icons.Rounded.Apps to "المزيد").forEachIndexed { i, (icon, label) ->
+                    listOf(Icons.Rounded.Home to "الرئيسية", Icons.Rounded.AutoStories to "المصحف", Icons.Rounded.MenuBook to "الأذكار", Icons.Rounded.Apps to "المزيد").forEachIndexed { i, (icon, label) ->
                         NavigationBarItem(
                             selected = tab == i, onClick = { tab = i },
                             icon = { Icon(icon, label) }, label = { Text(label, fontSize = 12.sp) },
@@ -102,7 +103,8 @@ fun EtijahApp() {
             Box(Modifier.fillMaxSize().padding(pad)) {
                 when (tab) {
                     0 -> HomeScreen(state)
-                    1 -> AdhkarScreen()
+                    1 -> QuranScreen(hub)
+                    2 -> AdhkarScreen()
                     else -> MoreScreen(state)
                 }
             }
