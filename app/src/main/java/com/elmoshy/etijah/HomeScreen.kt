@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,11 +54,13 @@ fun HomeScreen(state: AppState) {
     val progress = if (next != null && prev != null && next.time.time > prev.time.time)
         ((now - prev.time.time).toFloat() / (next.time.time - prev.time.time)).coerceIn(0f, 1f) else 0f
 
-    val hm = remember(zone) { SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = zone } }
+    val hm = remember(zone, state.clock24) { SimpleDateFormat(if (state.clock24) "HH:mm" else "h:mm", Locale.US).apply { timeZone = zone } }
+    val ap = remember(zone) { SimpleDateFormat("a", Locale.US).apply { timeZone = zone } }
+    val clock = { d: Date -> hm.format(d) + if (state.clock24) "" else if (ap.format(d) == "AM") " ص" else " م" }
     val dateFmt = remember(zone) { SimpleDateFormat("EEEE d MMMM", Locale("ar")).apply { timeZone = zone } }
     val hijri = remember(country.id, state.hijriOffset, today) { Hijri.format(Date(now), country, state.hijriOffset) }
 
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(contentPadding = PaddingValues(20.dp, 20.dp, 20.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column {
                 Text(dateFmt.format(Date(now)), color = C.Dim, fontSize = 13.sp)
@@ -66,6 +69,7 @@ fun HomeScreen(state: AppState) {
                     Icon(Icons.Rounded.LocationOn, null, tint = C.Gold, modifier = Modifier.size(20.dp))
                     Text("${city.name}، ${country.name}", color = C.Tx, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
+                TextButton(onClick = { state.toggleClock() }) { Text(if (state.clock24) "نظام الساعة: 24 ساعة" else "نظام الساعة: 12 ساعة", color = C.Dim, fontSize = 13.sp) }
             }
         }
         item {
@@ -84,7 +88,7 @@ fun HomeScreen(state: AppState) {
                         String.format(Locale.US, "%02d:%02d:%02d", remaining / 3600, (remaining % 3600) / 60, remaining % 60),
                         color = C.Gold, fontSize = 34.sp, fontWeight = FontWeight.Bold
                     )
-                    Text(hm.format(next?.time ?: Date(now)), color = C.Dim, fontSize = 14.sp)
+                    Text(clock(next?.time ?: Date(now)), color = C.Dim, fontSize = 14.sp)
                 }
             }
         }
@@ -93,12 +97,12 @@ fun HomeScreen(state: AppState) {
             val past = p.time.time <= now
             Surface(
                 shape = RoundedCornerShape(16.dp), color = if (isNext) C.S2 else C.S1,
-                border = BorderStroke(1.dp, if (isNext) C.Gold else Color(0x10FFFFFF)),
+                border = BorderStroke(1.dp, if (isNext) C.Gold else C.Edge),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(Modifier.padding(start = 16.dp, end = 6.dp).heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(p.name, color = if (past) C.Dim else C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text(hm.format(p.time), color = if (isNext) C.Gold else if (past) C.Dim else C.Tx, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text(clock(p.time), color = if (isNext) C.Gold else if (past) C.Dim else C.Tx, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     IconButton(onClick = { state.toggle(p.index); AdhanScheduler.scheduleNext(ctx) }) {
                         Icon(
                             if (state.enabled[p.index]) Icons.Rounded.Notifications else Icons.Rounded.NotificationsOff,
