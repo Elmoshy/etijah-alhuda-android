@@ -9,8 +9,8 @@ import java.util.Date
 
 /** بيجدول اقرب أذان بـ setAlarmClock (معفي من Doze ومش محتاج اذن منبهات دقيقة) */
 object AdhanScheduler {
-    private fun alarmIntent(ctx: Context, prayer: Int): PendingIntent = PendingIntent.getBroadcast(
-        ctx, 1001, Intent(ctx, AdhanReceiver::class.java).putExtra("prayer", prayer),
+    private fun alarmIntent(ctx: Context, prayer: Int, reminder: Boolean = false): PendingIntent = PendingIntent.getBroadcast(
+        ctx, 1001, Intent(ctx, AdhanReceiver::class.java).putExtra("prayer", prayer).putExtra("reminder", reminder),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
@@ -30,7 +30,12 @@ object AdhanScheduler {
                 ctx, 1002, Intent(ctx, MainActivity::class.java),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(next.time.time, show), alarmIntent(ctx, next.index))
+            // لو التذكير متفعّل: أول منبّه بيبقى قبل الأذان بالدقايق المختارة وبعده منبّه الأذان نفسه
+            val remind = prefs.remindMin
+            val reminderAt = next.time.time - remind * 60_000L
+            val useReminder = remind > 0 && reminderAt > System.currentTimeMillis()
+            val trigger = if (useReminder) reminderAt else next.time.time
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(trigger, show), alarmIntent(ctx, next.index, useReminder))
         } catch (e: SecurityException) {
             // الإذن اتسحب بين الفحص والجدولة — التطبيق يفتح عادي والأذان يتجدول لما الإذن يرجع
         }
