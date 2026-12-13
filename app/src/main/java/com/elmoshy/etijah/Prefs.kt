@@ -21,6 +21,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("clock24", true)
         set(v) = sp.edit().putBoolean("clock24", v).apply()
 
+    /** تذكير قبل الصلاة بالدقايق (0 = متوقف) */
+    var remindMin: Int
+        get() = sp.getInt("remindMin", 0)
+        set(v) = sp.edit().putInt("remindMin", v).apply()
+
     /** تعديل التاريخ الهجري ±يومين لو تقويم الدولة اختلف */
     var hijriOffset: Int
         get() = sp.getInt("hijriOffset", 0).coerceIn(-2, 2)
@@ -40,8 +45,11 @@ class AppState(private val prefs: Prefs) {
         private set
     var clock24 by mutableStateOf(prefs.clock24)
         private set
+    var remindMin by mutableIntStateOf(prefs.remindMin)
+        private set
     val enabled = mutableStateListOf(*Array(5) { prefs.enabled(it) })
 
+    fun setRemind(m: Int) { remindMin = m; prefs.remindMin = m }
     fun toggleClock() { clock24 = !clock24; prefs.clock24 = clock24 }
     fun selectCity(i: Int) { cityIndex = i; prefs.cityIndex = i }
     fun selectVoice(id: String) { voice = id; prefs.voice = id }
