@@ -8,7 +8,8 @@ import androidx.core.content.ContextCompat
 class AdhanReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val prayer = intent.getIntExtra("prayer", -1)
-        ContextCompat.startForegroundService(ctx, Intent(ctx, AdhanService::class.java).putExtra("prayer", prayer))
+        if (intent.getBooleanExtra("reminder", false)) ReminderNotifier.show(ctx, prayer, Prefs(ctx).remindMin)
+        else ContextCompat.startForegroundService(ctx, Intent(ctx, AdhanService::class.java).putExtra("prayer", prayer))
         AdhanScheduler.scheduleNext(ctx)
     }
 }
