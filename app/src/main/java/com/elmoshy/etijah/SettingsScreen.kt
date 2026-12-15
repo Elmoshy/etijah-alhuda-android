@@ -105,6 +105,8 @@ fun SettingsScreen(state: AppState) {
             }
         }
 
+        item { ReminderCard(state) }
+
         item {
             val country = Cities.all[state.cityIndex].country
             Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, Color(0x10FFFFFF)), modifier = Modifier.fillMaxWidth()) {
