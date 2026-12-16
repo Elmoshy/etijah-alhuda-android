@@ -261,13 +261,24 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                     QuranAyahApi.ayahClipUrl(recitation.code, surahN, ayahSpec)
                 }
                 val clipId = "quran-clip:${readerReciter.code}:$surahN:$firstAyah:$lastAyah"
-                hub.onEnded = {
+                hub.onEnded = clipEnded@{
+                    // Do not let a stale clip callback mark an ayah after playback switched elsewhere.
+                    if (hub.mediaId != clipId) return@clipEnded
                     historyAyahs.forEach { QuranListeningHistory.recordCompleted(ctx, surahN, it) }
                     heardCount = QuranListeningHistory.all(ctx).size
                     ayahAudioLoading = 0
                     hub.mediaId = ""
+                    hub.onEnded = null
+                    hub.onError = null
                 }
-                hub.onError = { ayahAudioLoading = 0; playError = "تعذر تشغيل مقطع الآية" }
+                hub.onError = {
+                    if (hub.mediaId == clipId) {
+                        ayahAudioLoading = 0
+                        playError = "تعذر تشغيل مقطع الآية"
+                        hub.onEnded = null
+                        hub.onError = null
+                    }
+                }
                 hub.playSurah(Uri.parse(clip), clipId, "سورة ${meta?.name ?: surahN} — الآية $firstAyah", readerReciter.name)
                 ayahAudioLoading = 0
                 state.saveLastRead(surahN, firstAyah)
