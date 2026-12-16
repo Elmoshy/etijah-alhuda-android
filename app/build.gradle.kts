@@ -13,7 +13,11 @@ val fetchWebData = tasks.register("fetchWebData") {
     doLast {
         outDir.mkdirs()
         try {
-            URL("https://raw.githubusercontent.com/Elmoshy/etijah-alhuda/main/js/adhkar_data.js").openStream().use { input ->
+            val connection = URL("https://raw.githubusercontent.com/Elmoshy/etijah-alhuda/main/js/adhkar_data.js").openConnection().apply {
+                connectTimeout = 10000
+                readTimeout = 15000
+            }
+            connection.getInputStream().use { input ->
                 File(outDir, "adhkar_data.js").outputStream().use { out -> input.copyTo(out) }
             }
         } catch (e: Exception) {
