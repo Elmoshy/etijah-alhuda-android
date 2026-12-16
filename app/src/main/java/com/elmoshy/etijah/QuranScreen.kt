@@ -310,15 +310,20 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
         playClip(num, num, num..num)
     }
     LaunchedEffect(hub.mediaId, hub.playing, ayahTimings, trackingStartMs) {
+        var lastObservedPosition = trackingStartMs
         while (hub.playing && hub.mediaId == readerQuranId() && ayahTimings.isNotEmpty()) {
             val position = hub.controller?.currentPosition ?: 0L
             val current = ayahTimings.firstOrNull { position >= it.second && position < it.third }
             if (current != null && currentAyah != current.first) { currentAyah = current.first; state.saveLastRead(surahN, current.first) }
-            val heard = QuranListeningHistory.all(ctx)
-            ayahTimings.filter { it.second >= trackingStartMs && it.third <= position }.forEach { timing ->
-                if ("$surahN:${timing.first}" !in heard) QuranListeningHistory.recordCompleted(ctx, surahN, timing.first)
+            val continuousPlayback = position >= lastObservedPosition && position - lastObservedPosition <= 2000L
+            if (continuousPlayback) {
+                val heard = QuranListeningHistory.all(ctx)
+                ayahTimings.filter { it.second >= trackingStartMs && it.third > lastObservedPosition && it.third <= position }.forEach { timing ->
+                    if ("$surahN:${timing.first}" !in heard) QuranListeningHistory.recordCompleted(ctx, surahN, timing.first)
+                }
+                heardCount = QuranListeningHistory.all(ctx).size
             }
-            heardCount = QuranListeningHistory.all(ctx).size
+            if (position > 0L) lastObservedPosition = position
             delay(250)
         }
     }
