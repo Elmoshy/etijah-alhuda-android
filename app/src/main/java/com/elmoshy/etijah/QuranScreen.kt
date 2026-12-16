@@ -2,7 +2,10 @@ package com.elmoshy.etijah
 
 import android.app.DownloadManager
 import android.content.ContentValues
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -209,6 +212,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
     var playError by remember(surahN) { mutableStateOf<String?>(null) }
     val meta = QuranData.surahs.firstOrNull { it.n == surahN }
     val listState = rememberLazyListState()
+    var currentAyah by remember(surahN) { mutableIntStateOf(startAt.coerceAtLeast(1)) }
     val readerReciter = remember { reciters.firstOrNull { it.id == Prefs(ctx).quranReciter } ?: reciters[0] }
 
     val continuousText = remember(ayahs, surahN) {
@@ -256,7 +260,10 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                 .distinctUntilChanged()
                 .collect { visibleIndex ->
                     val ayahNumber = ayahs.getOrNull(visibleIndex - 1)?.first
-                    if (ayahNumber != null) state.saveLastRead(surahN, ayahNumber)
+                    if (ayahNumber != null) {
+                        currentAyah = ayahNumber
+                        state.saveLastRead(surahN, ayahNumber)
+                    }
                 }
         }
     }
@@ -275,10 +282,10 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                 else Icon(if (isThisPlaying && hub.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "تشغيل السورة", tint = C.OnGold)
             }
             IconButton(onClick = {
-                state.applyQuranBookmark("$surahN:${state.lastAyah}")
-                Toast.makeText(ctx, "تم حفظ العلامة المرجعية", Toast.LENGTH_SHORT).show()
-            }) { Icon(Icons.Rounded.Bookmark, "حفظ علامة مرجعية", tint = if (state.quranBookmark == "$surahN:${state.lastAyah}") C.Gold else C.Dim) }
-            OutlinedButton(onClick = { pageMode = !pageMode }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (pageMode) "آيات" else "صفحة", fontSize = 13.sp, color = C.Gold) }
+                state.applyQuranBookmark("$surahN:$currentAyah")
+                Toast.makeText(ctx, "تم حفظ علامة الآية ${currentAyah.arabized()}", Toast.LENGTH_SHORT).show()
+            }) { Icon(Icons.Rounded.Bookmark, "حفظ علامة مرجعية", tint = if (state.quranBookmark == "$surahN:$currentAyah") C.Gold else C.Dim) }
+            OutlinedButton(onClick = { pageMode = !pageMode }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (pageMode) "آيات" else "عرض متصل", fontSize = 13.sp, color = C.Gold) }
             OutlinedButton(onClick = { if (surahN < 114) onNavigate(surahN + 1) }, enabled = surahN < 114, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("التالية", fontSize = 13.sp, color = C.Gold) }
         }
         if (playError != null) Text(playError!!, color = C.Gold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
@@ -312,7 +319,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                         }
                     }
                     items(ayahs) { (num, text) ->
-                        Surface(shape = RoundedCornerShape(14.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { state.saveLastRead(surahN, num) }) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { currentAyah = num; state.saveLastRead(surahN, num) }) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(text, color = C.Tx, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 1.9f).sp, fontFamily = QuranFont, textAlign = TextAlign.Justify)
                                 Spacer(Modifier.height(8.dp))
@@ -320,7 +327,24 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                                     Text("﴿${num.arabized()}﴾", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = QuranFont)
                                     Spacer(Modifier.weight(1f))
                                     if (state.quranBookmark == "$surahN:$num") { Text("علامة", color = C.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)) }
-                                    if (state.lastSurah == surahN && state.lastAyah == num) Text("آخر موضع", color = C.Dim, fontSize = 11.sp)
+                                    if (currentAyah == num) Text("موضع القراءة", color = C.Dim, fontSize = 11.sp)
+                                    IconButton(onClick = {
+                                        val verse = "$text ﴿${num.arabized()}﴾ — سورة ${meta?.name ?: surahN}"
+                                        val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText("آية من القرآن الكريم", verse))
+                                        Toast.makeText(ctx, "تم نسخ الآية", Toast.LENGTH_SHORT).show()
+                                    }) { Icon(Icons.Rounded.ContentCopy, "نسخ الآية", tint = C.Dim, modifier = Modifier.size(19.dp)) }
+                                    IconButton(onClick = {
+                                        val verse = "$text ﴿${num.arabized()}﴾ — سورة ${meta?.name ?: surahN}"
+                                        val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, verse) }
+                                        ctx.startActivity(Intent.createChooser(send, "مشاركة الآية"))
+                                    }) { Icon(Icons.Rounded.Share, "مشاركة الآية", tint = C.Dim, modifier = Modifier.size(19.dp)) }
+                                    IconButton(onClick = {
+                                        currentAyah = num
+                                        state.saveLastRead(surahN, num)
+                                        state.applyQuranBookmark("$surahN:$num")
+                                        Toast.makeText(ctx, "تم حفظ علامة الآية ${num.arabized()}", Toast.LENGTH_SHORT).show()
+                                    }) { Icon(Icons.Rounded.BookmarkAdd, "حفظ علامة الآية", tint = if (state.quranBookmark == "$surahN:$num") C.Gold else C.Dim, modifier = Modifier.size(19.dp)) }
                                 }
                             }
                         }
