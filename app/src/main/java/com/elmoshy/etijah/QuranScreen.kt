@@ -238,7 +238,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
     val audioScope = rememberCoroutineScope()
     var ayahAudioLoading by remember(surahN) { mutableIntStateOf(0) }
     var heardCount by remember(surahN) { mutableIntStateOf(QuranListeningHistory.all(ctx).size) }
-    fun readerQuranId() = "quran:${readerReciter.id}:$surahN"
+    fun readerQuranId() = "quran:${readerReciter.code}:$surahN"
     val isThisPlaying = hub.mediaId == readerQuranId() || hub.mediaId.startsWith("quran-clip:$surahN:")
     fun playClip(firstAyah: Int, lastAyah: Int, historyAyahs: IntRange) {
         if (ayahAudioLoading != 0) return
