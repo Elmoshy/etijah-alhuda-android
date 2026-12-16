@@ -225,17 +225,49 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
         }
     }
 
+    val audioScope = rememberCoroutineScope()
+    var ayahAudioLoading by remember(surahN) { mutableIntStateOf(0) }
+    var heardCount by remember(surahN) { mutableIntStateOf(QuranListeningHistory.all(ctx).size) }
     fun readerQuranId() = "quran:${readerReciter.id}:$surahN"
-    val isThisPlaying = hub.mediaId == readerQuranId()
+    val isThisPlaying = hub.mediaId == readerQuranId() || hub.mediaId.startsWith("quran-clip:$surahN:")
+    fun playClip(firstAyah: Int, lastAyah: Int, historyAyahs: IntRange) {
+        if (ayahAudioLoading != 0) return
+        playError = null
+        ayahAudioLoading = firstAyah
+        audioScope.launch {
+            try {
+                val clip = withContext(Dispatchers.IO) {
+                    val recitation = QuranAyahApi.findTimedRecitation(readerReciter.name, surahN)
+                        ?: throw IllegalStateException("لا توجد تلاوة متاحة بتوقيتات الآيات لهذا القارئ")
+                    if (surahN !in recitation.surahs && recitation.surahs.isNotEmpty()) throw IllegalStateException("التلاوة لا تحتوي على هذه السورة")
+                    QuranAyahApi.ayahClipUrl(recitation.code, surahN, "$firstAyah-$lastAyah")
+                }
+                val clipId = "quran-clip:$surahN:$firstAyah:$lastAyah"
+                hub.onEnded = {
+                    historyAyahs.forEach { QuranListeningHistory.recordCompleted(ctx, surahN, it) }
+                    heardCount = QuranListeningHistory.all(ctx).size
+                    ayahAudioLoading = 0
+                    hub.mediaId = ""
+                }
+                hub.onError = { ayahAudioLoading = 0; playError = "تعذر تشغيل مقطع الآية" }
+                hub.playSurah(Uri.parse(clip), clipId, "سورة ${meta?.name ?: surahN} — الآية $firstAyah", readerReciter.name)
+                state.saveLastRead(surahN, firstAyah)
+                currentAyah = firstAyah
+            } catch (e: Exception) {
+                ayahAudioLoading = 0
+                playError = e.message ?: "تعذر تجهيز التلاوة"
+            }
+        }
+    }
     fun playThisSurah() {
         if (isThisPlaying) { hub.togglePlay(); return }
-        playError = null
-        val local = localAudioFile(ctx, readerReciter.id, surahN)
-        val uri = if (local.exists()) Uri.fromFile(local) else Uri.parse(audioUrl(readerReciter, surahN))
-        hub.onEnded = { hub.mediaId = "" }
-        hub.onError = { playError = "تعذر تشغيل التلاوة. تحقق من الاتصال." }
-        hub.playSurah(uri, readerQuranId(), "سورة ${meta?.name ?: surahN}", readerReciter.name)
-        state.saveLastRead(surahN, if (state.lastSurah == surahN) state.lastAyah else 1)
+        val last = meta?.ayahs ?: ayahs.size
+        val first = currentAyah.coerceIn(1, last)
+        playClip(first, last, first..last)
+    }
+    fun playSingleAyah(num: Int) {
+        if (hub.mediaId == "quran-clip:$surahN:$num:$num") { hub.togglePlay(); return }
+        playClip(num, num, num..num)
     }
     DisposableEffect(surahN) {
         onDispose { hub.onEnded = null; hub.onError = null }
@@ -277,9 +309,9 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { if (surahN > 1) onNavigate(surahN - 1) }, enabled = surahN > 1, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("السابقة", fontSize = 13.sp, color = C.Gold) }
-            FilledIconButton(onClick = { playThisSurah() }, colors = IconButtonDefaults.filledIconButtonColors(containerColor = C.Gold, contentColor = C.OnGold)) {
-                if (isThisPlaying && hub.buffering) CircularProgressIndicator(Modifier.size(20.dp), color = C.OnGold, strokeWidth = 2.dp)
-                else Icon(if (isThisPlaying && hub.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "تشغيل السورة", tint = C.OnGold)
+            FilledIconButton(onClick = { playThisSurah() }, enabled = ayahAudioLoading == 0, colors = IconButtonDefaults.filledIconButtonColors(containerColor = C.Gold, contentColor = C.OnGold)) {
+                if (ayahAudioLoading != 0 || (isThisPlaying && hub.buffering)) CircularProgressIndicator(Modifier.size(20.dp), color = C.OnGold, strokeWidth = 2.dp)
+                else Icon(if (isThisPlaying && hub.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "تشغيل من الآية الحالية", tint = C.OnGold)
             }
             IconButton(onClick = {
                 state.applyQuranBookmark("$surahN:$currentAyah")
@@ -288,6 +320,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
             OutlinedButton(onClick = { pageMode = !pageMode }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (pageMode) "آيات" else "عرض متصل", fontSize = 13.sp, color = C.Gold) }
             OutlinedButton(onClick = { if (surahN < 114) onNavigate(surahN + 1) }, enabled = surahN < 114, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("التالية", fontSize = 13.sp, color = C.Gold) }
         }
+        Text("سجل الاستماع: ${heardCount.arabized()} آية مكتملة", color = C.Dim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
         if (playError != null) Text(playError!!, color = C.Gold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
@@ -328,6 +361,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                                     Spacer(Modifier.weight(1f))
                                     if (state.quranBookmark == "$surahN:$num") { Text("علامة", color = C.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)) }
                                     if (currentAyah == num) Text("موضع القراءة", color = C.Dim, fontSize = 11.sp)
+                                    IconButton(onClick = { playSingleAyah(num) }, enabled = ayahAudioLoading == 0) { Icon(Icons.Rounded.PlayArrow, "تشغيل الآية وحدها", tint = C.Gold, modifier = Modifier.size(19.dp)) }
                                     IconButton(onClick = {
                                         val verse = "$text ﴿${num.arabized()}﴾ — سورة ${meta?.name ?: surahN}"
                                         val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
