@@ -240,7 +240,8 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                     val recitation = QuranAyahApi.findTimedRecitation(readerReciter.name, surahN)
                         ?: throw IllegalStateException("لا توجد تلاوة متاحة بتوقيتات الآيات لهذا القارئ")
                     if (surahN !in recitation.surahs && recitation.surahs.isNotEmpty()) throw IllegalStateException("التلاوة لا تحتوي على هذه السورة")
-                    QuranAyahApi.ayahClipUrl(recitation.code, surahN, "$firstAyah-$lastAyah")
+                    val ayahSpec = if (firstAyah == lastAyah) firstAyah.toString() else "$firstAyah-$lastAyah"
+                    QuranAyahApi.ayahClipUrl(recitation.code, surahN, ayahSpec)
                 }
                 val clipId = "quran-clip:$surahN:$firstAyah:$lastAyah"
                 hub.onEnded = {
