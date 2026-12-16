@@ -238,6 +238,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
     val audioScope = rememberCoroutineScope()
     var ayahAudioLoading by remember(surahN) { mutableIntStateOf(0) }
     var heardCount by remember(surahN) { mutableIntStateOf(QuranListeningHistory.all(ctx).size) }
+    var showListeningHistory by remember { mutableStateOf(false) }
     fun readerQuranId() = "quran:${readerReciter.code}:$surahN"
     val isThisPlaying = hub.mediaId == readerQuranId() || hub.mediaId.startsWith("quran-clip:$surahN:")
     fun playClip(firstAyah: Int, lastAyah: Int, historyAyahs: IntRange) {
@@ -311,6 +312,27 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
         }
     }
 
+    if (showListeningHistory) {
+        val historyItems = QuranListeningHistory.all(ctx).mapNotNull { key ->
+            val parts = key.split(":").mapNotNull { it.toIntOrNull() }
+            if (parts.size == 2) parts[0] to parts[1] else null
+        }.sortedWith(compareBy<Pair<Int, Int>> { it.first }.thenBy { it.second })
+        AlertDialog(
+            onDismissRequest = { showListeningHistory = false },
+            confirmButton = { TextButton(onClick = { showListeningHistory = false }) { Text("إغلاق") } },
+            title = { Text("سجل الآيات المسموعة", color = C.Tx) },
+            text = {
+                if (historyItems.isEmpty()) Text("لم يتم تسجيل آيات مكتملة بعد", color = C.Dim)
+                else Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    historyItems.forEach { item ->
+                        val surahName = QuranData.surahs.getOrNull(item.first - 1)?.name ?: item.first.toString()
+                        Text("سورة $surahName — الآية ${item.second.arabized()}", color = C.Tx, modifier = Modifier.padding(vertical = 5.dp))
+                    }
+                }
+            },
+            containerColor = C.S1
+        )
+    }
     if (showReciterPicker) {
         AlertDialog(
             onDismissRequest = { showReciterPicker = false },
@@ -356,7 +378,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
             OutlinedButton(onClick = { pageMode = !pageMode }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (pageMode) "آيات" else "عرض متصل", fontSize = 13.sp, color = C.Gold) }
             OutlinedButton(onClick = { if (surahN < 114) onNavigate(surahN + 1) }, enabled = surahN < 114, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("التالية", fontSize = 13.sp, color = C.Gold) }
         }
-        Text("سجل الاستماع: ${heardCount.arabized()} آية مكتملة", color = C.Dim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
+        TextButton(onClick = { showListeningHistory = true }, modifier = Modifier.align(Alignment.End).padding(horizontal = 12.dp)) { Text("سجل الاستماع: ${heardCount.arabized()} آية مكتملة", color = C.Gold, fontSize = 11.sp) }
         if (playError != null) Text(playError!!, color = C.Gold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
