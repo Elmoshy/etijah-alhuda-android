@@ -1,8 +1,9 @@
-package com.elmoshy.etijah
+﻿package com.elmoshy.etijah
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -14,8 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 
-/** ألوان التطبيق: بتتحدد من Material You (ألوان خلفية الموبايل) وبتتحول لزجاج شفاف */
 object C {
     var Bg by mutableStateOf(Color(0xFF0B1020))
     var S1 by mutableStateOf(Color(0x66141B33))
@@ -28,6 +31,10 @@ object C {
     var Blob2 by mutableStateOf(Color(0xFF5FB3A1))
     var Blob3 by mutableStateOf(Color(0xFF7B8CDE))
 }
+
+val KoKhalayaFont = FontFamily(
+    Font(R.font.ko_khalaya, FontWeight.Normal),
+)
 
 @Composable
 fun EtijahTheme(content: @Composable () -> Unit) {
@@ -42,7 +49,7 @@ fun EtijahTheme(content: @Composable () -> Unit) {
         C.Bg = scheme.background
         C.S1 = scheme.surface.copy(alpha = if (dark) 0.45f else 0.6f)
         C.S2 = scheme.primaryContainer.copy(alpha = 0.7f)
-        C.Edge = scheme.onSurface.copy(alpha = 0.16f)
+        C.Edge = scheme.onSurfaceVariant.copy(alpha = 0.16f)
         C.Tx = scheme.onBackground
         C.Dim = scheme.onSurfaceVariant
         C.Gold = scheme.primary
@@ -51,5 +58,23 @@ fun EtijahTheme(content: @Composable () -> Unit) {
         C.Blob3 = scheme.secondary
         0
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    val base = Typography()
+    val typo = Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = KoKhalayaFont),
+        displayMedium = base.displayMedium.copy(fontFamily = KoKhalayaFont),
+        displaySmall = base.displaySmall.copy(fontFamily = KoKhalayaFont),
+        headlineLarge = base.headlineLarge.copy(fontFamily = KoKhalayaFont),
+        headlineMedium = base.headlineMedium.copy(fontFamily = KoKhalayaFont),
+        headlineSmall = base.headlineSmall.copy(fontFamily = KoKhalayaFont),
+        titleLarge = base.titleLarge.copy(fontFamily = KoKhalayaFont),
+        titleMedium = base.titleMedium.copy(fontFamily = KoKhalayaFont),
+        titleSmall = base.titleSmall.copy(fontFamily = KoKhalayaFont),
+        bodyLarge = base.bodyLarge.copy(fontFamily = KoKhalayaFont),
+        bodyMedium = base.bodyMedium.copy(fontFamily = KoKhalayaFont),
+        bodySmall = base.bodySmall.copy(fontFamily = KoKhalayaFont),
+        labelLarge = base.labelLarge.copy(fontFamily = KoKhalayaFont),
+        labelMedium = base.labelMedium.copy(fontFamily = KoKhalayaFont),
+        labelSmall = base.labelSmall.copy(fontFamily = KoKhalayaFont),
+    )
+    MaterialTheme(colorScheme = scheme, typography = typo, content = content)
 }
