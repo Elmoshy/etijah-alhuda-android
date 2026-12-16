@@ -66,6 +66,19 @@ class PlayerHub {
 
     fun playSurah(uri: Uri, id: String, title: String, artist: String) = start(item(id, uri, title, artist))
 
+    /** تشغيل ملف السورة من موضع زمني محدد بعد تحميل عنصر الصوت */
+    fun playSurahFrom(uri: Uri, id: String, title: String, artist: String, positionMs: Long) {
+        val c = controller ?: return
+        c.setMediaItem(item(id, uri, title, artist))
+        c.prepare()
+        c.seekTo(positionMs.coerceAtLeast(0L))
+        c.playWhenReady = true
+        c.play()
+        mediaId = id
+    }
+
+    fun seekTo(positionMs: Long) { controller?.seekTo(positionMs.coerceAtLeast(0L)) }
+
     fun togglePlay() {
         val c = controller ?: return
         if (c.isPlaying || c.playWhenReady) {
