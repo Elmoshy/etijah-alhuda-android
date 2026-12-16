@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main, feat/v2-quran-radio-location, feat/quran-reader-pro]
+    branches: [main, feat/v2-quran-radio-location, feat/quran-reader-pro, feat/quran-ayah-audio-history]
   workflow_dispatch:
 
 permissions:
