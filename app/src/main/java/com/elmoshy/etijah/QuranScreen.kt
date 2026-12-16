@@ -213,7 +213,17 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
     val meta = QuranData.surahs.firstOrNull { it.n == surahN }
     val listState = rememberLazyListState()
     var currentAyah by remember(surahN) { mutableIntStateOf(startAt.coerceAtLeast(1)) }
-    val readerReciter = remember { reciters.firstOrNull { it.id == Prefs(ctx).quranReciter } ?: reciters[0] }
+    var readerReciter by remember { mutableStateOf(QuranAyahApi.Reciter("mahmoud-husary", "محمود خليل الحصري", "EG")) }
+    var availableAyahReciters by remember { mutableStateOf<List<QuranAyahApi.Reciter>>(emptyList()) }
+    var showReciterPicker by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        availableAyahReciters = withContext(Dispatchers.IO) {
+            val egypt = runCatching { QuranAyahApi.reciters("EG").take(5) }.getOrDefault(emptyList())
+            val saudi = runCatching { QuranAyahApi.reciters("SA").take(5) }.getOrDefault(emptyList())
+            egypt + saudi
+        }
+        availableAyahReciters.firstOrNull { it.code == readerReciter.code }?.let { readerReciter = it }
+    }
 
     val continuousText = remember(ayahs, surahN) {
         buildAnnotatedString {
@@ -237,7 +247,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
         audioScope.launch {
             try {
                 val clip = withContext(Dispatchers.IO) {
-                    val recitation = QuranAyahApi.findTimedRecitation(readerReciter.name, surahN)
+                    val recitation = QuranAyahApi.findTimedRecitation(readerReciter.code, surahN)
                         ?: throw IllegalStateException("لا توجد تلاوة متاحة بتوقيتات الآيات لهذا القارئ")
                     if (surahN !in recitation.surahs && recitation.surahs.isNotEmpty()) throw IllegalStateException("التلاوة لا تحتوي على هذه السورة")
                     val ayahSpec = if (firstAyah == lastAyah) firstAyah.toString() else "$firstAyah-$lastAyah"
@@ -301,12 +311,37 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
         }
     }
 
+    if (showReciterPicker) {
+        AlertDialog(
+            onDismissRequest = { showReciterPicker = false },
+            confirmButton = { TextButton(onClick = { showReciterPicker = false }) { Text("إغلاق") } },
+            title = { Text("اختيار القارئ", color = C.Tx) },
+            text = {
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                    Text("قراء مصر", color = C.Gold, fontWeight = FontWeight.Bold)
+                    availableAyahReciters.filter { it.country == "EG" }.forEach { choice ->
+                        TextButton(onClick = { readerReciter = choice; showReciterPicker = false; playError = null }) { Text(choice.name, color = if (choice.code == readerReciter.code) C.Gold else C.Tx) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("قراء السعودية", color = C.Gold, fontWeight = FontWeight.Bold)
+                    availableAyahReciters.filter { it.country == "SA" }.forEach { choice ->
+                        TextButton(onClick = { readerReciter = choice; showReciterPicker = false; playError = null }) { Text(choice.name, color = if (choice.code == readerReciter.code) C.Gold else C.Tx) }
+                    }
+                    if (availableAyahReciters.isEmpty()) Text("تعذر تحميل قائمة القراء. تحقق من الاتصال.", color = C.Dim)
+                }
+            },
+            containerColor = C.S1
+        )
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(20.dp, 8.dp, 20.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowForward, "رجوع", tint = C.Gold) }
             Text("سورة ${meta?.name ?: surahN}", color = C.Tx, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = { state.applyQuranFontSize(state.quranFontSize - 2) }) { Icon(Icons.Rounded.Remove, "تصغير", tint = C.Gold) }
             IconButton(onClick = { state.applyQuranFontSize(state.quranFontSize + 2) }) { Icon(Icons.Rounded.Add, "تكبير", tint = C.Gold) }
+        }
+        OutlinedButton(onClick = { showReciterPicker = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            Text("القارئ: ${readerReciter.name}", color = C.Gold)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { if (surahN > 1) onNavigate(surahN - 1) }, enabled = surahN > 1, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("السابقة", fontSize = 13.sp, color = C.Gold) }
