@@ -243,6 +243,8 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
     var showListeningHistory by remember { mutableStateOf(false) }
     var ayahTimings by remember(surahN, readerReciter.code) { mutableStateOf<List<Triple<Int, Long, Long>>>(emptyList()) }
     var trackingStartMs by remember(surahN) { mutableLongStateOf(0L) }
+    // Keep the last observed position across pause/resume effect restarts.
+    var lastTrackedPosition by remember(surahN, readerReciter.code) { mutableLongStateOf(0L) }
     fun readerQuranId() = "quran:${readerReciter.code}:$surahN"
     val isThisPlaying = hub.mediaId == readerQuranId() || hub.mediaId.startsWith("quran-clip:${readerReciter.code}:$surahN:")
     fun playClip(firstAyah: Int, lastAyah: Int, historyAyahs: IntRange) {
@@ -294,6 +296,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                 }
                 ayahTimings = audio.second
                 trackingStartMs = audio.third
+                lastTrackedPosition = audio.third
                 hub.onEnded = { ayahAudioLoading = 0; hub.mediaId = "" }
                 hub.onError = { ayahAudioLoading = 0; playError = "تعذر تشغيل التلاوة" }
                 hub.playSurahFrom(Uri.parse(audio.first), readerQuranId(), "سورة ${meta?.name ?: surahN}", readerReciter.name, audio.third)
@@ -310,7 +313,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
         playClip(num, num, num..num)
     }
     LaunchedEffect(hub.mediaId, hub.playing, ayahTimings, trackingStartMs) {
-        var lastObservedPosition = trackingStartMs
+        var lastObservedPosition = lastTrackedPosition.takeIf { it >= trackingStartMs } ?: trackingStartMs
         while (hub.playing && hub.mediaId == readerQuranId() && ayahTimings.isNotEmpty()) {
             val position = hub.controller?.currentPosition ?: 0L
             val current = ayahTimings.firstOrNull { position >= it.second && position < it.third }
@@ -323,7 +326,10 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                 }
                 heardCount = QuranListeningHistory.all(ctx).size
             }
-            if (position > 0L) lastObservedPosition = position
+            if (position > 0L) {
+                lastObservedPosition = position
+                lastTrackedPosition = position
+            }
             delay(250)
         }
     }
