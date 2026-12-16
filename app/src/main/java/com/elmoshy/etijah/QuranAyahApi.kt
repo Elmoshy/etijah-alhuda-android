@@ -63,7 +63,8 @@ internal object QuranAyahApi {
             val coverage = item.optJSONObject("coverage")
             val surahs = coverage?.optJSONArray("surahs") ?: JSONArray()
             val available = (0 until surahs.length()).mapNotNull { surahs.optInt(it).takeIf { n -> n in 1..114 } }.toSet()
-            if (code.isNotBlank() && (coverage?.optBoolean("complete") == true || surah in available)) {
+            // The request is already filtered by surah; tolerate APIs that omit coverage metadata.
+            if (code.isNotBlank() && (coverage == null || surahs.length() == 0 || coverage.optBoolean("complete") || surah in available)) {
                 return Recitation(code, available)
             }
         }
