@@ -86,9 +86,9 @@ internal object QuranAyahApi {
      * Ask the API to cut exactly one ayah. The API may return 202 while the
      * clip is being prepared; honor Retry-After and retry a bounded number.
      */
-    fun ayahClipUrl(recitationCode: String, surah: Int, ayah: Int): String {
+    fun ayahClipUrl(recitationCode: String, surah: Int, ayahRange: String): String {
         val url = "$API/recitations/" + encodePath(recitationCode) +
-            "/surahs/$surah/clip?ayah=$ayah"
+            "/surahs/$surah/clip?ayah=" + encode(ayahRange)
         repeat(4) { attempt ->
             val (status, connection) = request(url)
             try {
