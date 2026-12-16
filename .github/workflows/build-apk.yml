@@ -5,6 +5,10 @@ on:
     branches: [main, feat/v2-quran-radio-location, feat/quran-reader-pro, feat/quran-ayah-audio-history]
   workflow_dispatch:
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
   issues: write
