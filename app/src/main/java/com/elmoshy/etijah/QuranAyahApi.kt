@@ -69,6 +69,28 @@ internal object QuranAyahApi {
         }
         return null
     }
+    fun surahAudioUrl(recitationCode: String, surah: Int): String {
+        val root = json("$API/recitations/" + encodePath(recitationCode) + "/surahs/$surah")
+        val data = root.optJSONObject("data") ?: throw IllegalStateException("بيانات التلاوة غير متاحة")
+        val files = data.optJSONObject("files") ?: throw IllegalStateException("ملف الصوت غير متاح")
+        val original = files.optJSONObject("original")?.optString("url").orEmpty()
+        if (!original.startsWith("https://")) throw IllegalStateException("رابط الصوت غير صالح")
+        return original
+    }
+
+    fun allAyahTimings(recitationCode: String, surah: Int): List<Triple<Int, Long, Long>> {
+        val root = json("$API/recitations/" + encodePath(recitationCode) + "/surahs/$surah/ayah-timings")
+        val data = root.optJSONObject("data") ?: return emptyList()
+        val entries = data.optJSONArray("ayahs") ?: data.optJSONArray("timings") ?: return emptyList()
+        return (0 until entries.length()).mapNotNull { index ->
+            val row = entries.optJSONArray(index) ?: return@mapNotNull null
+            if (row.length() < 3) return@mapNotNull null
+            val ayah = row.optInt(0)
+            val start = row.optLong(1, -1L)
+            val end = row.optLong(2, -1L)
+            if (ayah in 1..286 && start >= 0L && end > start) Triple(ayah, start, end) else null
+        }
+    }
     /** Return [ayah, start_ms, end_ms] for the requested ayah. */
     fun ayahTiming(recitationCode: String, surah: Int, ayah: Int): Pair<Long, Long>? {
         val root = json("$API/recitations/" + encodePath(recitationCode) +
