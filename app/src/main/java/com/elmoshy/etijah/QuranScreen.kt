@@ -398,7 +398,12 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                     Spacer(Modifier.height(8.dp))
                     Text("قراء السعودية", color = C.Gold, fontWeight = FontWeight.Bold)
                     availableAyahReciters.filter { it.country == "SA" }.forEach { choice ->
-                        TextButton(onClick = { readerReciter = choice; showReciterPicker = false; playError = null }) { Text(choice.name, color = if (choice.code == readerReciter.code) C.Gold else C.Tx) }
+                        TextButton(onClick = {
+                            readerReciter = choice
+                            ctx.getSharedPreferences("quran_reader", Context.MODE_PRIVATE).edit().putString("reciter_code", choice.code).apply()
+                            showReciterPicker = false
+                            playError = null
+                        }) { Text(choice.name, color = if (choice.code == readerReciter.code) C.Gold else C.Tx) }
                     }
                     if (availableAyahReciters.isEmpty()) Text("تعذر تحميل قائمة القراء. تحقق من الاتصال.", color = C.Dim)
                 }
