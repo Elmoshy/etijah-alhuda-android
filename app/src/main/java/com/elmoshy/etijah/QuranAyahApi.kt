@@ -93,10 +93,12 @@ internal object QuranAyahApi {
             val (status, connection) = request(url)
             try {
                 when (status) {
-                    in 200..299 -> {
+                    302, 303 -> {
                         val location = connection.getHeaderField("Location")
                         if (!location.isNullOrBlank()) return URL(URL(url), location).toString()
-                        // Some deployments may return JSON containing the clip URL.
+                        throw IllegalStateException("MP3Quran clip redirect has no Location")
+                    }
+                    in 200..299 -> {
                         val body = connection.inputStream.bufferedReader().use { it.readText() }
                         val data = runCatching { JSONObject(body).optJSONObject("data") }.getOrNull()
                         val clip = data?.optString("url").orEmpty()
