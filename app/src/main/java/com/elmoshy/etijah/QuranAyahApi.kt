@@ -14,7 +14,19 @@ import java.net.URL
 internal object QuranAyahApi {
     private const val API = "https://api.mp3quran.net/v4"
 
+    data class Reciter(val code: String, val name: String, val country: String)
     data class Recitation(val code: String, val surahs: Set<Int>)
+
+    fun reciters(country: String): List<Reciter> {
+        val root = json("$API/reciters?country=" + encode(country) + "&has=ayah_timings&all=true")
+        val data = root.optJSONArray("data") ?: JSONArray()
+        return (0 until data.length()).mapNotNull { index ->
+            val item = data.optJSONObject(index) ?: return@mapNotNull null
+            val code = item.optString("code")
+            val name = item.optString("name")
+            if (code.isBlank() || name.isBlank()) null else Reciter(code, name, country)
+        }
+    }
 
     private fun request(url: String): Pair<Int, HttpURLConnection> {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -42,17 +54,9 @@ internal object QuranAyahApi {
     }
 
     /** Find a recitation that has timings and actually contains this surah. */
-    fun findTimedRecitation(reciterArabicName: String, surah: Int): Recitation? {
-        val reciters = json("$API/reciters?q=" + encode(reciterArabicName))
-            .optJSONArray("data") ?: JSONArray()
-        if (reciters.length() == 0) return null
-
-        val reciterCode = reciters.getJSONObject(0).optString("code")
-        if (reciterCode.isBlank()) return null
-
-        val recitations = json("$API/recitations?reciter=" + encode(reciterCode) + "&has=ayah_timings")
-            .optJSONArray("data") ?: JSONArray()
-
+    fun findTimedRecitation(reciterCode: String, surah: Int): Recitation? {
+        val recitations = json("$API/recitations?reciter=" + encode(reciterCode) +
+            "&surah=$surah&has=ayah_timings&all=true").optJSONArray("data") ?: JSONArray()
         for (i in 0 until recitations.length()) {
             val item = recitations.getJSONObject(i)
             val code = item.optString("code")
@@ -65,7 +69,6 @@ internal object QuranAyahApi {
         }
         return null
     }
-
     /** Return [ayah, start_ms, end_ms] for the requested ayah. */
     fun ayahTiming(recitationCode: String, surah: Int, ayah: Int): Pair<Long, Long>? {
         val root = json("$API/recitations/" + encodePath(recitationCode) +
