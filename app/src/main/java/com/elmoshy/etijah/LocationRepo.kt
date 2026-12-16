@@ -43,13 +43,15 @@ fun normalizeCityEn(en: String): String {
         'ō' to 'o', 'ó' to 'o', 'ò' to 'o', 'ô' to 'o', 'ö' to 'o', 'õ' to 'o',
         'ū' to 'u', 'ú' to 'u', 'ù' to 'u', 'û' to 'u', 'ü' to 'u',
         'ţ' to 't', 'ṭ' to 't', 'ş' to 's', 'ṣ' to 's', 'ģ' to 'g', 'ğ' to 'g',
-        'ḩ' to 'h', 'ḥ' to 'h', 'ŵ' to 'w', 'ŷ' to 'y', 'ñ' to 'n', 'ç' to 'c', 'đ' to 'd'
+        'ḩ' to 'h', 'ḥ' to 'h', 'ŵ' to 'w', 'ŷ' to 'y', 'ñ' to 'n', 'ç' to 'c', 'đ' to 'd',
+        'ẓ' to 'z', 'ḍ' to 'd', 'ṯ' to 't', 'ṛ' to 'r', 'ḹ' to 'l', 'ḑ' to 'd'
     )
     val sb = StringBuilder()
     for (ch in en.lowercase()) {
         when {
+            ch.code in 0x0300..0x036F -> Unit // علامات تشكيل مدمجة تحت/فوق الحرف (مثل z̧ في البيانات)
             repl.containsKey(ch) -> sb.append(repl[ch])
-            ch == '\'' || ch == '’' || ch == '`' || ch == '´' || ch == '.' -> Unit
+            ch == '\'' || ch == '’' || ch == '‘' || ch == 'ʼ' || ch == '`' || ch == '´' || ch == '.' -> Unit
             ch == '-' || ch == '_' -> sb.append(' ')
             else -> sb.append(ch)
         }
@@ -129,6 +131,42 @@ private val arabicCityNames = mapOf(
     "unaizah" to "عنيزة", "wadi ad dawasir" to "وادي الدواسر", "afif" to "عفيف", "qatif" to "القطيف",
     "al hufuf" to "الهفوف", "hufuf" to "الهفوف", "kharj" to "الخرج", "majmaah" to "المجمعة",
     "zulfi" to "الزلفي", "dawadmi" to "الدوادمي", "shaqra" to "شقراء", "al ula" to "العلا",
+    "az zabyah" to "الظبية", "umluj" to "أملج", "umm as sahik" to "أم الساهك", "turaif" to "طريف",
+    "turayf" to "طريف", "turabah" to "تربة", "turubah" to "تربة", "tayma" to "تيماء", "tathlith" to "تثليث",
+    "tarut" to "تاروت", "tanumah" to "تنومة", "tubarjal" to "طبرجل", "tabalah" to "تبالة",
+    "sultanah" to "سلطانة", "ash shuqayri" to "الشقيري", "sayhat" to "سيهات", "samitah" to "صامطة",
+    "sakakah" to "سكاكا", "safwa" to "صفوى", "sabya" to "صبيا", "rumah" to "رماح", "ras tanura" to "رأس تنورة",
+    "rahimah" to "رحيمة", "rabigh" to "رابغ", "bishah" to "بيشة", "marat" to "مرات",
+    "mahd adh dhahab" to "مهد الذهب", "layla" to "ليلى", "khulays" to "خليص", "khaybar" to "خيبر",
+    "jizan" to "جازان", "haql" to "حقل", "hafar al batin" to "حفر الباطن", "fayfa" to "فيفا",
+    "farasan" to "فرسان", "dukhnah" to "دخنة", "duba" to "ضباء", "damad" to "ضمد", "damad" to "ضمد", "abqaiq" to "بقيق",
+    "baljurashi" to "بلجرشي", "badr hunayn" to "بدر حنين", "badr al janub" to "بدر الجنوب",
+    "az zulfi" to "الزلفي", "at taraf" to "الطرف", "thuqbah" to "الثقبة",
+    "as sulayyil" to "السليل", "sajir" to "ساجر", "as saffaniyah" to "السفانية", "ash shaqiq" to "الشقيق",
+    "ar rayn" to "الرين", "ar rass" to "الرس", "an namas" to "النماص", "qurayyat" to "القريات",
+    "al wajh" to "الوجه", "udhailiyah" to "العضيلية", "al qurayn" to "القرين", "qaisumah" to "القيصومة",
+    "al qatif" to "القطيف", "al qarah" to "القارة", "al mutayrifi" to "المطيرفي", "al munayzilah" to "المنزلة",
+    "al mindak" to "المندق", "al mithnab" to "المذنب", "madinah" to "المدينة المنورة", "al lith" to "الليث",
+    "al khurmah" to "الخرمة", "al khafji" to "الخفجي", "al khabra" to "الخبراء", "al jumum" to "الجموم",
+    "al jubaylah" to "الجبيلة", "al jubayl" to "الجبيل", "al hulwah" to "الحلوة", "al bukayriyah" to "البكيرية",
+    "al battaliyah" to "البطالية", "al bahah" to "الباحة", "al awwamiyah" to "العوامية",
+    "al artawiyah" to "الأرطاوية", "al aqeeq" to "العقيق", "al awjam" to "الأوجام",
+    "adh dhibiyah" to "الذهبية", "ad diriyah" to "الدرعية", "ad dilam" to "الدلم", "ad darb" to "الدرب",
+    "abu arish" to "أبو عريش", "suwayr" to "صوير", "tumayr" to "تمير", "al fuwayliq" to "الفويلق",
+    "al majaridah" to "المجاردة", "yadamah" to "يدمة", "thuwal" to "ثول", "al muwayh" to "المويه",
+    "al hada" to "الهدا", "ash shafa" to "الشفا", "sabt alalayah" to "سبت العلاية",
+    "al mulayda" to "المليداء", "riyad al khabra" to "رياض الخبراء", "bariq" to "بارق", "al juaymah" to "الجعيمة",
+    "sarat abidah" to "سراة عبيدة", "habuna" to "حبونا", "ranyah" to "رنية", "ash shamli" to "الشملي",
+    "hawtah bani tamim" to "حوطة بني تميم", "dhahaban" to "ذهبان", "uqlat as suqur" to "عقلة الصقور",
+    "king faisal military city" to "مدينة الملك فيصل العسكرية", "king khalid military city" to "مدينة الملك خالد العسكرية",
+    "at tubi" to "الطوبي", "qibah" to "قبا", "mulayjah" to "مليجة", "misliyah" to "المصلية",
+    "julayjilah" to "الجليجلة", "irqah" to "عرقة", "baqa" to "البقعة", "ayn ibn fuhayd" to "عين ابن فهيد",
+    "an nimas" to "النماص", "inak" to "عينك", "al wadiah" to "الوديعة", "uyun al jiwa" to "عيون الجواء",
+    "al uyaynah" to "العيينة", "al mubarraz" to "المبرز", "al markaz" to "المركز", "al majmaah" to "المجمعة",
+    "al kharj" to "الخرج", "al jaradiyah" to "الجرادية", "al jafr" to "الجفر", "al hayathim" to "الهياثم",
+    "al aqiq" to "العقيق", "ad daw\u0061dimi" to "الدوادمي", "al badai al wusta" to "البدائع الوسطى",
+    "ain albaraha" to "عين البراحة", "mizhirah" to "مزهرة", "king abdullah city" to "مدينة الملك عبدالله",
+    "al mashiliyah" to "المشعلية", "al juwain" to "الجوين", "khubash" to "خباش",
     // الإمارات وقطر والكويت وعُمان والبحرين
     "dubai" to "دبي", "abu dhabi" to "أبوظبي", "sharjah" to "الشارقة", "ajman" to "عجمان",
     "fujairah" to "الفجيرة", "ras al khaimah" to "رأس الخيمة", "umm al quwain" to "أم القيوين",
