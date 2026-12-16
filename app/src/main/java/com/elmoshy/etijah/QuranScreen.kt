@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -239,6 +240,8 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
     var ayahAudioLoading by remember(surahN) { mutableIntStateOf(0) }
     var heardCount by remember(surahN) { mutableIntStateOf(QuranListeningHistory.all(ctx).size) }
     var showListeningHistory by remember { mutableStateOf(false) }
+    var ayahTimings by remember(surahN, readerReciter.code) { mutableStateOf<List<Triple<Int, Long, Long>>>(emptyList()) }
+    var trackingStartMs by remember(surahN) { mutableLongStateOf(0L) }
     fun readerQuranId() = "quran:${readerReciter.code}:$surahN"
     val isThisPlaying = hub.mediaId == readerQuranId() || hub.mediaId.startsWith("quran-clip:$surahN:")
     fun playClip(firstAyah: Int, lastAyah: Int, historyAyahs: IntRange) {
@@ -273,13 +276,48 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
     }
     fun playThisSurah() {
         if (isThisPlaying) { hub.togglePlay(); return }
-        val last = meta?.ayahs ?: ayahs.size
-        val first = currentAyah.coerceIn(1, last)
-        playClip(first, last, first..last)
+        if (ayahAudioLoading != 0) return
+        val first = currentAyah.coerceIn(1, meta?.ayahs ?: ayahs.size)
+        playError = null
+        ayahAudioLoading = first
+        audioScope.launch {
+            try {
+                val audio = withContext(Dispatchers.IO) {
+                    val recitation = QuranAyahApi.findTimedRecitation(readerReciter.code, surahN)
+                        ?: throw IllegalStateException("لا توجد تلاوة بتوقيتات لهذا القارئ في هذه السورة")
+                    val timings = QuranAyahApi.allAyahTimings(recitation.code, surahN)
+                    val start = timings.firstOrNull { it.first == first }?.second
+                        ?: throw IllegalStateException("توقيت الآية الحالية غير متاح")
+                    Triple(QuranAyahApi.surahAudioUrl(recitation.code, surahN), timings, start)
+                }
+                ayahTimings = audio.second
+                trackingStartMs = audio.third
+                hub.onEnded = { ayahAudioLoading = 0; hub.mediaId = "" }
+                hub.onError = { ayahAudioLoading = 0; playError = "تعذر تشغيل التلاوة" }
+                hub.playSurahFrom(Uri.parse(audio.first), readerQuranId(), "سورة ${meta?.name ?: surahN}", readerReciter.name, audio.third)
+                state.saveLastRead(surahN, first)
+            } catch (e: Exception) {
+                ayahAudioLoading = 0
+                playError = e.message ?: "تعذر تجهيز التلاوة"
+            }
+        }
     }
     fun playSingleAyah(num: Int) {
         if (hub.mediaId == "quran-clip:$surahN:$num:$num") { hub.togglePlay(); return }
         playClip(num, num, num..num)
+    }
+    LaunchedEffect(hub.mediaId, hub.playing, ayahTimings, trackingStartMs) {
+        while (hub.playing && hub.mediaId == readerQuranId() && ayahTimings.isNotEmpty()) {
+            val position = hub.controller?.currentPosition ?: 0L
+            val current = ayahTimings.firstOrNull { position >= it.second && position < it.third }
+            if (current != null && currentAyah != current.first) currentAyah = current.first
+            val heard = QuranListeningHistory.all(ctx)
+            ayahTimings.filter { it.second >= trackingStartMs && it.third <= position }.forEach { timing ->
+                if ("$surahN:${timing.first}" !in heard) QuranListeningHistory.recordCompleted(ctx, surahN, timing.first)
+            }
+            heardCount = QuranListeningHistory.all(ctx).size
+            delay(250)
+        }
     }
     DisposableEffect(surahN) {
         onDispose { hub.onEnded = null; hub.onError = null }
