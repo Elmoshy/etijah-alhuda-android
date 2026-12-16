@@ -313,7 +313,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
         while (hub.playing && hub.mediaId == readerQuranId() && ayahTimings.isNotEmpty()) {
             val position = hub.controller?.currentPosition ?: 0L
             val current = ayahTimings.firstOrNull { position >= it.second && position < it.third }
-            if (current != null && currentAyah != current.first) currentAyah = current.first
+            if (current != null && currentAyah != current.first) { currentAyah = current.first; state.saveLastRead(surahN, current.first) }
             val heard = QuranListeningHistory.all(ctx)
             ayahTimings.filter { it.second >= trackingStartMs && it.third <= position }.forEach { timing ->
                 if ("$surahN:${timing.first}" !in heard) QuranListeningHistory.recordCompleted(ctx, surahN, timing.first)
