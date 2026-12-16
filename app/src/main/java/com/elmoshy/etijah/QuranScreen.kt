@@ -223,7 +223,8 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
             val saudi = runCatching { QuranAyahApi.reciters("SA").take(5) }.getOrDefault(emptyList())
             egypt + saudi
         }
-        availableAyahReciters.firstOrNull { it.code == readerReciter.code }?.let { readerReciter = it }
+        val savedCode = ctx.getSharedPreferences("quran_reader", Context.MODE_PRIVATE).getString("reciter_code", "mahmoud-husary")
+        availableAyahReciters.firstOrNull { it.code == savedCode }?.let { readerReciter = it }
     }
 
     val continuousText = remember(ayahs, surahN) {
@@ -243,7 +244,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
     var ayahTimings by remember(surahN, readerReciter.code) { mutableStateOf<List<Triple<Int, Long, Long>>>(emptyList()) }
     var trackingStartMs by remember(surahN) { mutableLongStateOf(0L) }
     fun readerQuranId() = "quran:${readerReciter.code}:$surahN"
-    val isThisPlaying = hub.mediaId == readerQuranId() || hub.mediaId.startsWith("quran-clip:$surahN:")
+    val isThisPlaying = hub.mediaId == readerQuranId() || hub.mediaId.startsWith("quran-clip:${readerReciter.code}:$surahN:")
     fun playClip(firstAyah: Int, lastAyah: Int, historyAyahs: IntRange) {
         if (ayahAudioLoading != 0) return
         playError = null
@@ -257,7 +258,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                     val ayahSpec = if (firstAyah == lastAyah) firstAyah.toString() else "$firstAyah-$lastAyah"
                     QuranAyahApi.ayahClipUrl(recitation.code, surahN, ayahSpec)
                 }
-                val clipId = "quran-clip:$surahN:$firstAyah:$lastAyah"
+                val clipId = "quran-clip:${readerReciter.code}:$surahN:$firstAyah:$lastAyah"
                 hub.onEnded = {
                     historyAyahs.forEach { QuranListeningHistory.recordCompleted(ctx, surahN, it) }
                     heardCount = QuranListeningHistory.all(ctx).size
@@ -305,7 +306,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
         }
     }
     fun playSingleAyah(num: Int) {
-        if (hub.mediaId == "quran-clip:$surahN:$num:$num") { hub.togglePlay(); return }
+        if (hub.mediaId == "quran-clip:${readerReciter.code}:$surahN:$num:$num") { hub.togglePlay(); return }
         playClip(num, num, num..num)
     }
     LaunchedEffect(hub.mediaId, hub.playing, ayahTimings, trackingStartMs) {
@@ -382,7 +383,12 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                 Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                     Text("قراء مصر", color = C.Gold, fontWeight = FontWeight.Bold)
                     availableAyahReciters.filter { it.country == "EG" }.forEach { choice ->
-                        TextButton(onClick = { readerReciter = choice; showReciterPicker = false; playError = null }) { Text(choice.name, color = if (choice.code == readerReciter.code) C.Gold else C.Tx) }
+                        TextButton(onClick = {
+                            readerReciter = choice
+                            ctx.getSharedPreferences("quran_reader", Context.MODE_PRIVATE).edit().putString("reciter_code", choice.code).apply()
+                            showReciterPicker = false
+                            playError = null
+                        }) { Text(choice.name, color = if (choice.code == readerReciter.code) C.Gold else C.Tx) }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text("قراء السعودية", color = C.Gold, fontWeight = FontWeight.Bold)
