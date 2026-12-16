@@ -64,7 +64,7 @@ fun SettingsScreen(state: AppState) {
 
                     ExposedDropdownMenuBox(expanded = countryExpanded, onExpandedChange = { countryExpanded = it }) {
                         OutlinedTextField(
-                            value = selectedCountry?.let { "${it.ar} (${it.name})" } ?: state.city.countryName,
+                            value = selectedCountry?.ar?.ifBlank { selectedCountry.name } ?: state.city.countryName,
                             onValueChange = {}, readOnly = true, label = { Text("الدولة") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryExpanded) },
                             modifier = Modifier.menuAnchor().fillMaxWidth(),
@@ -77,7 +77,7 @@ fun SettingsScreen(state: AppState) {
                             )
                             val filtered = countries.filter { countryQuery.isBlank() || it.ar.contains(countryQuery, true) || it.name.contains(countryQuery, true) || it.code.contains(countryQuery, true) }.take(200)
                             filtered.forEach { c ->
-                                DropdownMenuItem(text = { Text("${c.ar} (${c.name})") }, onClick = {
+                                DropdownMenuItem(text = { Text(c.ar.ifBlank { c.name }) }, onClick = {
                                     val first = c.cities.firstOrNull()
                                     if (first != null) state.updateCity(LocationRepo.toCity(c, first))
                                     AdhanScheduler.scheduleNext(ctx)
@@ -89,7 +89,7 @@ fun SettingsScreen(state: AppState) {
 
                     ExposedDropdownMenuBox(expanded = cityExpanded, onExpandedChange = { cityExpanded = it }) {
                         OutlinedTextField(
-                            value = state.city.name,
+                            value = state.city.displayName,
                             onValueChange = {}, readOnly = true, label = { Text("المدينة") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cityExpanded) },
                             modifier = Modifier.menuAnchor().fillMaxWidth(),
@@ -101,10 +101,10 @@ fun SettingsScreen(state: AppState) {
                                 placeholder = { Text("ابحث عن مدينة") }, modifier = Modifier.padding(8.dp).fillMaxWidth(), singleLine = true
                             )
                             val list = (selectedCountry?.cities ?: emptyList())
-                                .filter { cityQuery.isBlank() || it.name.contains(cityQuery, true) }
+                                .filter { cityQuery.isBlank() || it.name.contains(cityQuery, true) || it.displayName.contains(cityQuery.trim()) }
                                 .take(300)
                             list.forEach { cl ->
-                                DropdownMenuItem(text = { Text(cl.name) }, onClick = {
+                                DropdownMenuItem(text = { Text(cl.displayName) }, onClick = {
                                     val c = selectedCountry ?: return@DropdownMenuItem
                                     state.updateCity(LocationRepo.toCity(c, cl))
                                     AdhanScheduler.scheduleNext(ctx)
@@ -122,7 +122,7 @@ fun SettingsScreen(state: AppState) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("نظام الوقت", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (state.use24h) "24 ساعة" else "12 ساعة", color = C.Dim, fontSize = 13.sp)
+                        Text(if (state.use24h) "٢٤ ساعة" else "١٢ ساعة", color = C.Dim, fontSize = 13.sp)
                     }
                     Switch(checked = state.use24h, onCheckedChange = { state.updateUse24h(it) }, colors = SwitchDefaults.colors(checkedTrackColor = C.Gold))
                 }
@@ -162,7 +162,7 @@ fun SettingsScreen(state: AppState) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("تذكير قبل الأذان", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf(0 to "إيقاف", 5 to "5 د", 10 to "10 د", 15 to "15 د", 20 to "20 د").forEach { (v, label) ->
+                        listOf(0 to "إيقاف", 5 to "٥ د", 10 to "١٠ د", 15 to "١٥ د", 20 to "٢٠ د").forEach { (v, label) ->
                             val on = state.reminderMinutes == v
                             Button(
                                 onClick = { state.setReminder(v); AdhanScheduler.scheduleNext(ctx) },
@@ -185,7 +185,7 @@ fun SettingsScreen(state: AppState) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(name, color = C.Tx, fontSize = 15.sp, modifier = Modifier.weight(1f))
                             IconButton(onClick = { state.adjustOffset(i, -1); AdhanScheduler.scheduleNext(ctx) }) { Icon(Icons.Rounded.Remove, "إنقاص", tint = C.Gold) }
-                            Text(if (state.offsets[i] > 0) "+${state.offsets[i]}" else "${state.offsets[i]}", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(if (state.offsets[i] > 0) "+${state.offsets[i].arabized()}" else state.offsets[i].arabized(), color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             IconButton(onClick = { state.adjustOffset(i, 1); AdhanScheduler.scheduleNext(ctx) }) { Icon(Icons.Rounded.Add, "زيادة", tint = C.Gold) }
                         }
                     }
@@ -203,7 +203,7 @@ fun SettingsScreen(state: AppState) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("تعديل الهجري (أيام)", color = C.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         IconButton(onClick = { state.adjustHijri(-1) }, enabled = state.hijriOffset > -2) { Icon(Icons.Rounded.Remove, "يوم أقل", tint = C.Gold) }
-                        Text(if (state.hijriOffset > 0) "+${state.hijriOffset}" else "${state.hijriOffset}", color = C.Tx, fontSize = 15.sp)
+                        Text(if (state.hijriOffset > 0) "+${state.hijriOffset.arabized()}" else state.hijriOffset.arabized(), color = C.Tx, fontSize = 15.sp)
                         IconButton(onClick = { state.adjustHijri(1) }, enabled = state.hijriOffset < 2) { Icon(Icons.Rounded.Add, "يوم أكثر", tint = C.Gold) }
                     }
                 }

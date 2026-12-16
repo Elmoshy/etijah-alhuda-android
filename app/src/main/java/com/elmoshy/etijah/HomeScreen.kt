@@ -12,8 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,11 +52,6 @@ fun HomeScreen(state: AppState, hub: PlayerHub) {
     val day = remember(city.countryCode, city.name, today, offsetsKey) { PrayerEngine.day(city, today, offsets) }
     val sunrise = remember(city.countryCode, city.name, today) { PrayerEngine.sunrise(city, today) }
 
-    val dayDhikr = remember(today) {
-        val idx = Math.floorMod(today.toEpochDay(), AdhkarData.home.size.toLong()).toInt()
-        AdhkarData.home[idx]
-    }
-
     val next = timeline.firstOrNull { it.time.time > now && state.enabled[it.index] }
     val prev = timeline.lastOrNull { it.time.time <= now }
     val remaining = if (next != null) (next.time.time - now) / 1000 else 0L
@@ -76,12 +69,17 @@ fun HomeScreen(state: AppState, hub: PlayerHub) {
             Column {
                 Text(dateFmt.format(Date(now)), color = C.Dim, fontSize = 13.sp)
                 Text(hijri, color = C.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                val occasion = remember(today, city.countryCode, city.name, state.hijriOffset) {
+                    val hd = Hijri.of(Date(now), city, state.hijriOffset)
+                    Hijri.eventsOf(hd.month, hd.day).firstOrNull()?.name
+                }
+                if (occasion != null) Text("مناسبة اليوم: $occasion", color = C.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.LocationOn, null, tint = C.Gold, modifier = Modifier.size(20.dp))
-                    Text("${city.name}، ${city.countryName}", color = C.Tx, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("${city.displayName}، ${city.countryName}", color = C.Tx, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
                 TextButton(onClick = { state.updateUse24h(!state.use24h) }) {
-                    Text(if (state.use24h) "نظام الساعة: 24 ساعة" else "نظام الساعة: 12 ساعة", color = C.Dim, fontSize = 13.sp)
+                    Text(if (state.use24h) "نظام الساعة: ٢٤ ساعة" else "نظام الساعة: ١٢ ساعة", color = C.Dim, fontSize = 13.sp)
                 }
             }
         }
@@ -98,7 +96,7 @@ fun HomeScreen(state: AppState, hub: PlayerHub) {
                     Text("الصلاة القادمة", color = C.Dim, fontSize = 15.sp)
                     Text(next?.name ?: "-", color = C.Tx, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        String.format(Locale.US, "%02d:%02d:%02d", remaining / 3600, (remaining % 3600) / 60, remaining % 60),
+                        String.format(Locale.US, "%02d:%02d:%02d", remaining / 3600, (remaining % 3600) / 60, remaining % 60).arabized(),
                         color = C.Gold, fontSize = 34.sp, fontWeight = FontWeight.Bold
                     )
                     Text(if (next != null) hm.format(next.time) else "", color = C.Dim, fontSize = 14.sp)
@@ -126,7 +124,7 @@ fun HomeScreen(state: AppState, hub: PlayerHub) {
                     Text(hm.format(p.time), color = if (isNext) C.Gold else if (past) C.Dim else C.Tx, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     if (state.offsets[p.index] != 0) {
                         Text(
-                            if (state.offsets[p.index] > 0) "+${state.offsets[p.index]}" else "${state.offsets[p.index]}",
+                            if (state.offsets[p.index] > 0) "+${state.offsets[p.index].arabized()}" else state.offsets[p.index].arabized(),
                             color = C.Dim, fontSize = 12.sp, modifier = Modifier.padding(end = 4.dp)
                         )
                     }
@@ -139,20 +137,8 @@ fun HomeScreen(state: AppState, hub: PlayerHub) {
                 }
             }
         }
-        item {
-            Spacer(Modifier.height(6.dp))
-            Surface(shape = RoundedCornerShape(18.dp), color = C.S2, border = BorderStroke(1.dp, C.Gold), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(dayDhikr.cat, color = C.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text(dayDhikr.text, color = C.Tx, fontSize = 17.sp, lineHeight = 27.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Text("${dayDhikr.src} • اضغط تبويب الأذكار للمزيد", color = C.Dim, fontSize = 12.sp)
-                }
-            }
-        }
     }
-    // أيقونة الإذاعة: فوق أقصى اليسار، وداخل الرئيسية فقط (TopEnd في RTL = اليسار فعليًا)
+    // أيقونة الإذاعة: موجات راديو فوق أقصى اليسار، وداخل الرئيسية فقط (TopEnd في RTL = اليسار فعليًا)
     FloatingActionButton(
         onClick = { hub.toggleRadio() },
         containerColor = C.Gold,
@@ -160,11 +146,23 @@ fun HomeScreen(state: AppState, hub: PlayerHub) {
         shape = CircleShape,
         modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp).size(64.dp)
     ) {
-        Icon(
-            if (hub.radioPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            contentDescription = if (hub.radioPlaying) "إيقاف إذاعة القرآن الكريم" else "تشغيل إذاعة القرآن الكريم",
-            modifier = Modifier.size(32.dp)
-        )
+        RadioWavesIcon(C.OnGold)
     }
+    }
+}
+
+/** أيقونة إذاعة: نقطة وأقواس موجات صاعدة (خطوط)، بدون علامة تشغيل */
+@Composable
+private fun RadioWavesIcon(color: Color) {
+    Canvas(Modifier.size(34.dp)) {
+        val dot = Offset(size.width / 2, size.height * 0.68f)
+        drawCircle(color, radius = 3.0.dp.toPx(), center = dot)
+        listOf(9.dp.toPx(), 15.dp.toPx(), 21.dp.toPx()).forEach { r ->
+            drawArc(
+                color, startAngle = -152f, sweepAngle = 124f, useCenter = false,
+                topLeft = Offset(dot.x - r, dot.y - r), size = Size(2 * r, 2 * r),
+                style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
     }
 }

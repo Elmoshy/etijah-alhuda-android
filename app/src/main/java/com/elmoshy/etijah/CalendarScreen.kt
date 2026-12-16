@@ -2,6 +2,8 @@
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +31,7 @@ fun CalendarScreen(state: AppState) {
     val city = state.city
     var hijriMode by remember { mutableStateOf(false) }
     var monthOffset by remember { mutableIntStateOf(0) }
+    var selectedDay by remember { mutableStateOf<Date?>(null) }
     val today = remember { Date() }
     val todayH = remember(city.countryCode, state.hijriOffset) { Hijri.of(today, city, state.hijriOffset) }
 
@@ -45,7 +48,7 @@ fun CalendarScreen(state: AppState) {
         val cal = remember(monthOffset, hijriMode) { Calendar.getInstance().apply { add(Calendar.MONTH, monthOffset) } }
         val base = cal.time
         val h = Hijri.of(base, city, state.hijriOffset)
-        val title = if (hijriMode) "${Hijri.months.getOrElse(h.month - 1) { "" }} ${h.year} هـ" else {
+        val title = if (hijriMode) "${Hijri.months.getOrElse(h.month - 1) { "" }} ${h.year.arabized()} هـ" else {
             val df = SimpleDateFormat("MMMM yyyy", Locale("ar")); df.format(base)
         }
         MonthHeader(title, { monthOffset-- }, { monthOffset++ })
@@ -68,29 +71,52 @@ fun CalendarScreen(state: AppState) {
                         val cellCal = if (day != null) Calendar.getInstance().apply { time = base; set(Calendar.DAY_OF_MONTH, day) } else null
                         val isToday = cellCal != null && isSameDay(cellCal.time, today)
                         val hd = cellCal?.let { Hijri.of(it.time, city, state.hijriOffset) }
-                        Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(if (isToday) C.Gold else C.S1), contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(if (isToday) C.Gold else C.S1)
+                            .clickable(enabled = day != null) { if (cellCal != null) selectedDay = cellCal.time }, contentAlignment = Alignment.Center) {
                             if (day != null && hd != null) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("${if (hijriMode) hd.day else day}", color = if (isToday) C.OnGold else C.Tx, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    Text("${if (hijriMode) day else hd.day}", color = if (isToday) C.OnGold else C.Dim, fontSize = 9.sp)
+                                    Text((if (hijriMode) hd.day else day).arabized(), color = if (isToday) C.OnGold else C.Tx, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text((if (hijriMode) day else hd.day).arabized(), color = if (isToday) C.OnGold else C.Dim, fontSize = 9.sp)
+                                    if (Hijri.eventsOf(hd.month, hd.day).isNotEmpty()) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Box(Modifier.size(5.dp).clip(CircleShape).background(if (isToday) C.OnGold else C.Gold))
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+            val todayOccasion = Hijri.eventsOf(todayH.month, todayH.day).firstOrNull()
+            if (todayOccasion != null) item {
+                Spacer(Modifier.height(10.dp))
+                Surface(shape = RoundedCornerShape(14.dp), color = C.S2, border = BorderStroke(1.dp, C.Gold), modifier = Modifier.fillMaxWidth()) {
+                    Text("مناسبة اليوم: ${todayOccasion.name}", color = C.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(14.dp))
+                }
+            }
+            val sel = selectedDay
+            if (sel != null) item {
+                Spacer(Modifier.height(8.dp))
+                val sh = Hijri.of(sel, city, state.hijriOffset)
+                val sOcc = Hijri.eventsOf(sh.month, sh.day).firstOrNull()
+                Surface(shape = RoundedCornerShape(14.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(Hijri.format(sel, city, state.hijriOffset), color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(sOcc?.name ?: "لا توجد مناسبة في هذا اليوم", color = if (sOcc != null) C.Gold else C.Dim, fontSize = 14.sp, fontWeight = if (sOcc != null) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
             item {
                 Spacer(Modifier.height(10.dp))
-                val events = Hijri.eventsOf(h.month, h.day)
                 val monthEvents = Hijri.events.filter { it.month == h.month }
-                Text("مناسبات الشهر", color = C.Tx, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("مناسبات شهر ${Hijri.months.getOrElse(h.month - 1) { "" }}", color = C.Tx, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 if (monthEvents.isEmpty()) Text("لا توجد مناسبات معروفة لهذا الشهر.", color = C.Dim)
             }
             items(Hijri.events.filter { it.month == h.month }) { ev ->
                 Surface(shape = RoundedCornerShape(12.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${ev.day} ${Hijri.months.getOrElse(ev.month - 1) { "" }}", color = C.Gold, fontWeight = FontWeight.Bold)
+                        Text("${if (ev.endDay > ev.day) "${ev.day.arabized()} - ${ev.endDay.arabized()}" else ev.day.arabized()} ${Hijri.months.getOrElse(ev.month - 1) { "" }}", color = C.Gold, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.width(10.dp))
                         Text(ev.name, color = C.Tx)
                     }

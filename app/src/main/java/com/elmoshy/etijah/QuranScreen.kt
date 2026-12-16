@@ -132,7 +132,7 @@ fun QuranScreen(state: AppState, hub: PlayerHub) {
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("متابعة القراءة", color = C.Gold, fontWeight = FontWeight.Bold)
-                                Text("سورة ${meta.name} — آية ${state.lastAyah}", color = C.Tx, fontSize = 14.sp)
+                                Text("سورة ${meta.name} — آية ${state.lastAyah.arabized()}", color = C.Tx, fontSize = 14.sp)
                             }
                             Icon(Icons.Rounded.ChevronLeft, null, tint = C.Gold)
                         }
@@ -149,7 +149,7 @@ fun QuranScreen(state: AppState, hub: PlayerHub) {
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text("علامتي المرجعية", color = C.Tx, fontWeight = FontWeight.Bold)
-                                    Text("سورة ${bmMeta.name} — آية ${bm[1]}", color = C.Dim, fontSize = 14.sp)
+                                    Text("سورة ${bmMeta.name} — آية ${bm[1].arabized()}", color = C.Dim, fontSize = 14.sp)
                                 }
                                 Icon(Icons.Rounded.ChevronLeft, null, tint = C.Dim)
                             }
@@ -159,19 +159,19 @@ fun QuranScreen(state: AppState, hub: PlayerHub) {
                 }
                 OutlinedTextField(value = query, onValueChange = { query = it }, placeholder = { Text("ابحث عن سورة", color = C.Dim) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = C.Tx, unfocusedTextColor = C.Tx, focusedBorderColor = C.Gold, unfocusedBorderColor = C.Edge), singleLine = true)
-                val list = QuranData.surahs.filter { query.isBlank() || it.name.contains(query.trim()) || it.n.toString() == query.trim() }
+                val list = QuranData.surahs.filter { query.isBlank() || it.name.contains(query.trim()) || it.n.toString() == query.trim() || it.n.arabized() == query.trim() }
                 LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(list) { s ->
                         Surface(shape = RoundedCornerShape(16.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { openedFromContinue = false; openAyah = 1; openSurah = s.n }) {
                             Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                                     Surface(shape = CircleShape, color = C.S2, modifier = Modifier.size(42.dp)) {}
-                                    Text("${s.n}", color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(s.n.arabized(), color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(s.name, color = C.Tx, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${s.type} • ${s.ayahs} آية", color = C.Dim, fontSize = 12.sp)
+                                    Text("${s.type} • ${s.ayahs.arabized()} آية", color = C.Dim, fontSize = 12.sp)
                                 }
                                 if (s.n == state.lastSurah) Icon(Icons.Rounded.Bookmark, null, tint = C.Gold, modifier = Modifier.size(18.dp))
                             }
@@ -216,7 +216,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
             if (surahN != 1 && surahN != 9) append("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n\n")
             ayahs.forEach { (num, text) ->
                 append("$text ")
-                withStyle(SpanStyle(color = C.Gold, fontWeight = FontWeight.Bold)) { append("﴿$num﴾ ") }
+                withStyle(SpanStyle(color = C.Gold, fontWeight = FontWeight.Bold)) { append("﴿${num.arabized()}﴾ ") }
             }
         }
     }
@@ -293,27 +293,31 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
                         Surface(shape = RoundedCornerShape(14.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(18.dp)) {
-                                Text("${meta?.type ?: ""} • ${meta?.ayahs ?: ayahs.size} آية", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                                Text("سورة ${meta?.name ?: ""}", color = C.Gold, fontSize = 26.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = QuranFont)
+                                Spacer(Modifier.height(6.dp))
+                                Text("${meta?.type ?: ""} • ${(meta?.ayahs ?: ayahs.size).arabized()} آية", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(12.dp))
-                                Text(continuousText, color = C.Tx, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 2.0f).sp, fontFamily = KoKhalayaFont, textAlign = TextAlign.Justify)
+                                Text(continuousText, color = C.Tx, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 2.0f).sp, fontFamily = QuranFont, textAlign = TextAlign.Justify)
                             }
                         }
                     }
                 } else LazyColumn(state = listState, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     item {
-                        Text("${meta?.type ?: ""} • ${meta?.ayahs ?: ayahs.size} آية", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                        Text("سورة ${meta?.name ?: ""}", color = C.Gold, fontSize = 26.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = QuranFont)
+                        Spacer(Modifier.height(6.dp))
+                        Text("${meta?.type ?: ""} • ${(meta?.ayahs ?: ayahs.size).arabized()} آية", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         if (surahN != 1 && surahN != 9) {
                             Spacer(Modifier.height(10.dp))
-                            Text("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", color = C.Tx, fontSize = (state.quranFontSize + 4).sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = KoKhalayaFont)
+                            Text("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", color = C.Tx, fontSize = (state.quranFontSize + 4).sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = QuranFont)
                         }
                     }
                     items(ayahs) { (num, text) ->
                         Surface(shape = RoundedCornerShape(14.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { state.saveLastRead(surahN, num) }) {
                             Column(Modifier.padding(14.dp)) {
-                                Text(text, color = C.Tx, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 1.9f).sp, fontFamily = KoKhalayaFont, textAlign = TextAlign.Justify)
+                                Text(text, color = C.Tx, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 1.9f).sp, fontFamily = QuranFont, textAlign = TextAlign.Justify)
                                 Spacer(Modifier.height(8.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("﴿$num﴾", color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("﴿${num.arabized()}﴾", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = QuranFont)
                                     Spacer(Modifier.weight(1f))
                                     if (state.quranBookmark == "$surahN:$num") { Text("علامة", color = C.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)) }
                                     if (state.lastSurah == surahN && state.lastAyah == num) Text("آخر موضع", color = C.Dim, fontSize = 11.sp)
@@ -452,7 +456,7 @@ private fun QuranAudio(state: AppState, hub: PlayerHub) {
         if (playError != null) Text(playError!!, color = C.Gold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
         OutlinedTextField(value = query, onValueChange = { query = it }, placeholder = { Text("ابحث عن سورة", color = C.Dim) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = C.Tx, unfocusedTextColor = C.Tx, focusedBorderColor = C.Gold, unfocusedBorderColor = C.Edge), singleLine = true)
-        val list = QuranData.surahs.filter { query.isBlank() || it.name.contains(query.trim()) || it.n.toString() == query.trim() }
+        val list = QuranData.surahs.filter { query.isBlank() || it.name.contains(query.trim()) || it.n.toString() == query.trim() || it.n.arabized() == query.trim() }
         LazyColumn(contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list) { s ->
                 val isThis = playingN == s.n
@@ -467,7 +471,7 @@ private fun QuranAudio(state: AppState, hub: PlayerHub) {
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.name, color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text("${s.ayahs} آية • ${reciter.name}" + if (downloaded) " • محفوظة" else "", color = C.Dim, fontSize = 12.sp)
+                            Text("${s.ayahs.arabized()} آية • ${reciter.name}" + if (downloaded) " • محفوظة" else "", color = C.Dim, fontSize = 12.sp)
                         }
                         if (isThis) {
                             IconButton(onClick = { if (s.n > 1) play(s.n - 1) }) { Icon(Icons.Rounded.SkipNext, "السابق", tint = C.Dim) }

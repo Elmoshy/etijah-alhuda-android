@@ -36,6 +36,15 @@ val KoKhalayaFont = FontFamily(
     Font(R.font.ko_khalaya, FontWeight.Normal),
 )
 
+/** خط الأميري للقرآن (مفتوح المصدر SIL OFL — aliftype/amiri): واضح ومخصص لنص المصحف، مختلف عن خط التطبيق */
+val QuranFont = FontFamily(
+    Font(R.font.amiri_quran, FontWeight.Normal),
+)
+
+/** تحويل الأرقام اللاتينية لعربية مشرقة (٠١٢٣) عشان خط التطبيق مفيهوش أرقام لاتينية فبتختفي من الواجهة */
+fun String.arabized(): String = map { if (it in '0'..'9') '٠' + (it - '0') else it }.joinToString("")
+fun Int.arabized(): String = toString().arabized()
+
 @Composable
 fun EtijahTheme(content: @Composable () -> Unit) {
     val ctx = LocalContext.current

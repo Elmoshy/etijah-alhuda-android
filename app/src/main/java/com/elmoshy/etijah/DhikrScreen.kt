@@ -43,7 +43,7 @@ fun DhikrScreen() {
         if (cat == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("لا توجد أذكار.", color = C.Dim) }
         } else {
-            LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(contentPadding = PaddingValues(20.dp, 14.dp, 20.dp, 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 itemsIndexed(cat.items) { i, d ->
                     val remaining = left.getOrElse(i) { d.count }
                     val done = remaining == 0
@@ -52,13 +52,22 @@ fun DhikrScreen() {
                             if (remaining > 0) {
                                 left[i] = remaining - 1
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (remaining - 1 == 0) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            } else {
+                                left[i] = d.count
                             }
                         }) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(d.text, color = if (done) C.Dim else C.Tx, fontSize = 18.sp, lineHeight = 32.sp)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(d.src, color = C.Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                Text(if (done) "تم" else "$remaining / ${d.count}", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(if (done) "${d.src} — اضغط لإعادة العداد" else d.src, color = C.Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                if (done) {
+                                    Icon(Icons.Rounded.CheckCircle, null, tint = C.Gold, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("تم", color = C.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                } else {
+                                    Text("باقي ${remaining.arabized()} من ${d.count.arabized()}", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }

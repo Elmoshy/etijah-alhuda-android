@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -110,7 +111,7 @@ fun AdhkarScreen() {
                 EhCard(Modifier.clickable { open = i }) {
                     Row(Modifier.padding(horizontal = 16.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(c.title, color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Text("${c.items.size}", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(c.items.size.arabized(), color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -132,7 +133,7 @@ fun AdhkarScreen() {
                         Text(d.text, color = if (done) C.Dim else C.Tx, fontSize = 18.sp, lineHeight = 32.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(d.src, color = C.Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                            Text(if (done) "تم" else "${left[i]} / ${d.count}", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(if (done) "تم" else "باقي ${left[i].arabized()} من ${d.count.arabized()}", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -194,6 +195,9 @@ fun QiblaScreen(state: AppState) {
     val bearing = remember(city.lat, city.lng) { qiblaBearing(city.lat, city.lng) }
     var heading by remember { mutableFloatStateOf(0f) }
     var hasSensor by remember { mutableStateOf(true) }
+    var accuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_ACCURACY_LOW) }
+    var headingInit by remember { mutableStateOf(false) }
+    var showCalibHelp by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
@@ -203,9 +207,15 @@ fun QiblaScreen(state: AppState) {
                     val r = FloatArray(9); val o = FloatArray(3)
                     SensorManager.getRotationMatrixFromVector(r, e.values)
                     SensorManager.getOrientation(r, o)
-                    heading = ((Math.toDegrees(o[0].toDouble()) + 360) % 360).toFloat()
+                    val raw = ((Math.toDegrees(o[0].toDouble()) + 360) % 360).toFloat()
+                    if (!headingInit) { heading = raw; headingInit = true } else {
+                        val d = ((raw - heading + 540f) % 360f) - 180f
+                        heading = ((heading + d * 0.25f) % 360f + 360f) % 360f
+                    }
                 }
-                override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+                override fun onAccuracyChanged(s: Sensor?, a: Int) {
+                    if (s != null) accuracy = a
+                }
             }
             sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_UI)
             onDispose { sm.unregisterListener(l) }
@@ -213,10 +223,45 @@ fun QiblaScreen(state: AppState) {
     }
     val diff = ((bearing - heading + 540) % 360) - 180
     val aligned = hasSensor && kotlin.math.abs(diff) < 5f
+    val needsCalib = hasSensor && accuracy < SensorManager.SENSOR_STATUS_ACCURACY_HIGH
+    val accuracyLabel = when (accuracy) {
+        SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "عالية"
+        SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "متوسطة"
+        else -> "منخفضة"
+    }
+
+    if (showCalibHelp) {
+        AlertDialog(
+            onDismissRequest = { showCalibHelp = false },
+            containerColor = C.S1,
+            title = { Text("معايرة البوصلة", color = C.Tx, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("١. امسك الهاتف بيدك وحرّكه في الهواء على شكل علامة اللانهاية (∞) — مرّر الهاتف يمينًا ويسارًا وفوق وتحت.", color = C.Tx, fontSize = 15.sp, lineHeight = 26.sp)
+                    Text("٢. كرّر الحركة من ١٠ إلى ١٥ ثانية.", color = C.Tx, fontSize = 15.sp, lineHeight = 26.sp)
+                    Text("٣. ابتعد عن القطع المعدنية والمغناطيسات والأجهزة الكهربائية.", color = C.Tx, fontSize = 15.sp, lineHeight = 26.sp)
+                    Text("٤. ضع الهاتف على سطح مستوٍ أفقيًا وانتظر حتى تستقر دقة البوصلة.", color = C.Tx, fontSize = 15.sp, lineHeight = 26.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCalibHelp = false }) { Text("فهمت", color = C.Gold, fontWeight = FontWeight.Bold) } }
+        )
+    }
 
     Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("القبلة", color = C.Tx, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
-        Text("${city.name} — اتجاه القبلة ${bearing.toInt()}° من الشمال", color = C.Dim, fontSize = 15.sp)
+        Text("${city.displayName} — اتجاه القبلة ${bearing.toInt().arabized()}° من الشمال", color = C.Dim, fontSize = 15.sp)
+        if (needsCalib) {
+            Surface(shape = RoundedCornerShape(16.dp), color = C.S2, border = BorderStroke(1.dp, C.Gold), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Warning, null, tint = C.Gold, modifier = Modifier.size(22.dp))
+                        Text("البوصلة تحتاج إلى معايرة", color = C.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("دقة البوصلة الآن: $accuracyLabel. حرّك هاتفك على شكل ∞ لبضع ثوانٍ ثم ضعه أفقيًا حتى تكون القراءة مظبوطة قبل الصلاة.", color = C.Tx, fontSize = 14.sp, lineHeight = 24.sp)
+                    OutlinedButton(onClick = { showCalibHelp = true }, modifier = Modifier.heightIn(min = 44.dp)) { Text("إرشادات المعايرة", color = C.Gold) }
+                }
+            }
+        }
         Box(Modifier.size(280.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val w = 6.dp.toPx(); drawCircle(Color(0x14FFFFFF), radius = size.minDimension / 2 - w, style = Stroke(w))
@@ -228,7 +273,8 @@ fun QiblaScreen(state: AppState) {
                 drawCircle(C.S2, radius = 10.dp.toPx(), center = c)
             }
         }
-        Text(if (!hasSensor) "مستشعر البوصلة غير متاح على هذا الجهاز" else if (aligned) "أنت تواجه القبلة الآن" else "لف الهاتف حتى تتجه السهم للأعلى", color = if (aligned) Color(0xFF7BD88F) else C.Dim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (!hasSensor) "مستشعر البوصلة غير متاح على هذا الجهاز" else if (aligned) "أنت تواجه القبلة الآن" else "لف الهاتف حتى يتجه السهم للأعلى", color = if (aligned) Color(0xFF7BD88F) else C.Dim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        if (hasSensor && !needsCalib) Text("البوصلة معايرة بدقة عالية", color = Color(0xFF7BD88F), fontSize = 13.sp)
     }
 }
 

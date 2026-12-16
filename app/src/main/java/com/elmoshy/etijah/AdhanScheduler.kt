@@ -68,7 +68,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val n = NotificationCompat.Builder(ctx, "reminder")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("قرب وقت صلاة $name")
-            .setContentText("باقي ${prefs.reminderMinutes} دقيقة")
+            .setContentText("باقي ${prefs.reminderMinutes.arabized()} دقيقة")
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
