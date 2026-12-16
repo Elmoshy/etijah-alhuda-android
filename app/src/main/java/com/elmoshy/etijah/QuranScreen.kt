@@ -266,6 +266,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                 }
                 hub.onError = { ayahAudioLoading = 0; playError = "تعذر تشغيل مقطع الآية" }
                 hub.playSurah(Uri.parse(clip), clipId, "سورة ${meta?.name ?: surahN} — الآية $firstAyah", readerReciter.name)
+                ayahAudioLoading = 0
                 state.saveLastRead(surahN, firstAyah)
                 currentAyah = firstAyah
             } catch (e: Exception) {
@@ -295,6 +296,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                 hub.onEnded = { ayahAudioLoading = 0; hub.mediaId = "" }
                 hub.onError = { ayahAudioLoading = 0; playError = "تعذر تشغيل التلاوة" }
                 hub.playSurahFrom(Uri.parse(audio.first), readerQuranId(), "سورة ${meta?.name ?: surahN}", readerReciter.name, audio.third)
+                ayahAudioLoading = 0
                 state.saveLastRead(surahN, first)
             } catch (e: Exception) {
                 ayahAudioLoading = 0
