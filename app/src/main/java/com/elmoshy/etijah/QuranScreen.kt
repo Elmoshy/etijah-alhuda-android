@@ -406,7 +406,7 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(20.dp, 8.dp, 20.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowForward, "رجوع", tint = C.Gold) }
-            Text("سورة ${meta?.name ?: surahN}", color = C.Tx, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("سورة ${meta?.name ?: surahN}", style = T.headlineMd, color = C.Primary, modifier = Modifier.weight(1f))
             IconButton(onClick = { state.applyQuranFontSize(state.quranFontSize - 2) }) { Icon(Icons.Rounded.Remove, "تصغير", tint = C.Gold) }
             IconButton(onClick = { state.applyQuranFontSize(state.quranFontSize + 2) }) { Icon(Icons.Rounded.Add, "تكبير", tint = C.Gold) }
         }
@@ -433,30 +433,30 @@ private fun SurahReader(state: AppState, hub: PlayerHub, surahN: Int, startAt: I
                 }
                 else -> if (pageMode) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-                        Surface(shape = RoundedCornerShape(14.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
+                        Surface(shape = RoundedCornerShape(Radius.md), color = C.SurfaceLow.copy(alpha = 0.65f), border = BorderStroke(1.dp, C.OutlineVariant.copy(alpha = 0.70f)), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(18.dp)) {
-                                Text("سورة ${meta?.name ?: ""}", color = C.Gold, fontSize = 26.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = QuranFont)
+                                Text("سورة ${meta?.name ?: ""}", color = C.Primary, style = T.quranMd.copy(fontSize = 26.sp), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(6.dp))
-                                Text("${meta?.type ?: ""} • ${(meta?.ayahs ?: ayahs.size).arabized()} آية", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                                Text("${meta?.type ?: ""} • ${(meta?.ayahs ?: ayahs.size).arabized()} آية", style = T.labelSm, color = C.Primary, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(12.dp))
-                                Text(continuousText, color = C.Tx, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 2.0f).sp, fontFamily = QuranFont, textAlign = TextAlign.Justify)
+                                Text(continuousText, color = C.OnSurface, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 2.0f).sp, fontFamily = QuranFont, textAlign = TextAlign.Justify)
                             }
                         }
                     }
-                } else LazyColumn(state = listState, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                } else LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = Space.page, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                     item {
-                        Text("سورة ${meta?.name ?: ""}", color = C.Gold, fontSize = 26.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = QuranFont)
+                        Text("سورة ${meta?.name ?: ""}", color = C.Primary, style = T.quranMd.copy(fontSize = 26.sp), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         Spacer(Modifier.height(6.dp))
-                        Text("${meta?.type ?: ""} • ${(meta?.ayahs ?: ayahs.size).arabized()} آية", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                        Text("${meta?.type ?: ""} • ${(meta?.ayahs ?: ayahs.size).arabized()} آية", style = T.labelSm, color = C.Primary, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         if (surahN != 1 && surahN != 9) {
                             Spacer(Modifier.height(10.dp))
                             Text("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", color = C.Tx, fontSize = (state.quranFontSize + 4).sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = QuranFont)
                         }
                     }
                     items(ayahs) { (num, text) ->
-                        Surface(shape = RoundedCornerShape(14.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { state.saveLastRead(surahN, num) }) {
+                        Surface(shape = RoundedCornerShape(Radius.md), color = C.SurfaceLow.copy(alpha = 0.60f), border = BorderStroke(1.dp, C.OutlineVariant.copy(alpha = 0.65f)), modifier = Modifier.fillMaxWidth().clickable { state.saveLastRead(surahN, num) }) {
                             Column(Modifier.padding(14.dp)) {
-                                Text(text, color = C.Tx, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 1.9f).sp, fontFamily = QuranFont, textAlign = TextAlign.Justify)
+                                Text(text, color = C.OnSurface, fontSize = state.quranFontSize.sp, lineHeight = (state.quranFontSize * 1.9f).sp, fontFamily = QuranFont, textAlign = TextAlign.Justify)
                                 Spacer(Modifier.height(8.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("﴿${num.arabized()}﴾", color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = QuranFont)

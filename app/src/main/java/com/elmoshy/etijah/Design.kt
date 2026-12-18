@@ -3,23 +3,28 @@ package com.elmoshy.etijah
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -210,5 +215,38 @@ fun GoldHairline(modifier: Modifier = Modifier) {
                 listOf(Color.Transparent, C.Primary.copy(alpha = 0.60f), Color.Transparent)
             )
         )
+    )
+}
+
+/** ترويسة شاشة داخلية: عنوان + وصف + عنصر في الطرف */
+@Composable
+fun RoyalHeader(title: String, subtitle: String? = null, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = T.headlineMd, color = C.Primary)
+            if (subtitle != null) Text(subtitle, style = T.labelSm, color = C.OnSurfaceVariant)
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(Space.sm))
+            trailing()
+        }
+    }
+}
+
+/** زر على شكل حبة زجاجية */
+@Composable
+fun RoyalPillButton(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    val shape = RoundedCornerShape(Radius.full)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(C.SurfaceLow.copy(alpha = 0.65f))
+            .border(1.dp, C.OutlineVariant.copy(alpha = 0.70f), shape)
+            .clickable(onClick = onClick)
+            .heightIn(min = 36.dp)
+            .padding(horizontal = Space.md, vertical = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        content = content
     )
 }

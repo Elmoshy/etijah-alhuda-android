@@ -53,14 +53,14 @@ fun SettingsScreen(state: AppState) {
     var cityQuery by remember { mutableStateOf("") }
     val selectedCountry = countries.firstOrNull { it.code == state.city.countryCode } ?: countries.firstOrNull()
 
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("إعدادات الأذان", color = C.Tx, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+    LazyColumn(contentPadding = PaddingValues(start = Space.page, end = Space.page, top = Space.lg, bottom = Space.xl), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        item { RoyalHeader(title = "إعدادات الأذان", subtitle = "الموقع، الصوت، وتعديل المواقيت") }
 
         item {
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("الموقع", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("اختر الدولة ثم المدينة (أو اسمح بالموقع ليتم الاختيار تلقائيًا).", color = C.Dim, fontSize = 13.sp)
+            EtSurface {
+                Column(Modifier.padding(Space.cardH, Space.cardV), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Text("الموقع", color = C.Tx, style = T.titleMd)
+                    Text("اختر الدولة ثم المدينة (أو اسمح بالموقع ليتم الاختيار تلقائيًا).", color = C.Dim, style = T.labelSm)
 
                     ExposedDropdownMenuBox(expanded = countryExpanded, onExpandedChange = { countryExpanded = it }) {
                         OutlinedTextField(
@@ -118,11 +118,11 @@ fun SettingsScreen(state: AppState) {
         }
 
         item {
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            EtSurface {
+                Row(Modifier.padding(Space.cardH, Space.cardV), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("نظام الوقت", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (state.use24h) "٢٤ ساعة" else "١٢ ساعة", color = C.Dim, fontSize = 13.sp)
+                        Text("نظام الوقت", color = C.Tx, style = T.titleMd)
+                        Text(if (state.use24h) "٢٤ ساعة" else "١٢ ساعة", color = C.Dim, style = T.labelSm)
                     }
                     Switch(checked = state.use24h, onCheckedChange = { state.updateUse24h(it) }, colors = SwitchDefaults.colors(checkedTrackColor = C.Gold))
                 }
@@ -130,46 +130,46 @@ fun SettingsScreen(state: AppState) {
         }
 
         item {
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, if (ignoring) C.Edge else C.Gold), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            EtSurface(selected = !ignoring) {
+                Column(Modifier.padding(Space.cardH, Space.cardV), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(if (ignoring) Icons.Rounded.CheckCircle else Icons.Rounded.BatteryAlert, null, tint = C.Gold, modifier = Modifier.size(28.dp))
                         Column {
-                            Text(if (ignoring) "تعمل بدون تقييد بطارية" else "البطارية قد تمنع الأذان", color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            if (!ignoring) Text("اسمح للتطبيق بالعمل في الخلفية ليصل الأذان في وقته.", color = C.Dim, fontSize = 13.sp)
+                            Text(if (ignoring) "تعمل بدون تقييد بطارية" else "البطارية قد تمنع الأذان", color = C.Tx, style = T.titleMd)
+                            if (!ignoring) Text("اسمح للتطبيق بالعمل في الخلفية ليصل الأذان في وقته.", color = C.Dim, style = T.labelSm)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!ignoring) Button(onClick = { BatteryHelper.request(ctx) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("السماح") }
-                        OutlinedButton(onClick = { BatteryHelper.appDetails(ctx) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("إعدادات التطبيق", color = C.Gold) }
+                        if (!ignoring) Button(onClick = { BatteryHelper.request(ctx) }, modifier = Modifier.heightIn(min = Space.touch)) { Text("السماح") }
+                        OutlinedButton(onClick = { BatteryHelper.appDetails(ctx) }, modifier = Modifier.heightIn(min = Space.touch)) { Text("إعدادات التطبيق", color = C.Gold) }
                     }
                 }
             }
         }
 
         if (!exactAlarm) item {
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Gold), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("إذن المنبهات الدقيقة مطلوب", color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("بدونه قد يتأخر الأذان على بعض الأجهزة.", color = C.Dim, fontSize = 13.sp)
-                    Button(onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}"))) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("تفعيل المنبهات الدقيقة") }
+            EtSurface(selected = true) {
+                Column(Modifier.padding(Space.cardH, Space.cardV), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("إذن المنبهات الدقيقة مطلوب", color = C.Tx, style = T.titleMd)
+                    Text("بدونه قد يتأخر الأذان على بعض الأجهزة.", color = C.Dim, style = T.labelSm)
+                    Button(onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}"))) } }, modifier = Modifier.heightIn(min = Space.touch)) { Text("تفعيل المنبهات الدقيقة") }
                 }
             }
         }
 
         item {
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("تذكير قبل الأذان", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            EtSurface {
+                Column(Modifier.padding(Space.cardH, Space.cardV), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("تذكير قبل الأذان", color = C.Tx, style = T.titleMd)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         listOf(0 to "إيقاف", 5 to "٥ د", 10 to "١٠ د", 15 to "١٥ د", 20 to "٢٠ د").forEach { (v, label) ->
                             val on = state.reminderMinutes == v
                             Button(
                                 onClick = { state.setReminder(v); AdhanScheduler.scheduleNext(ctx) },
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = Space.touch),
                                 contentPadding = PaddingValues(horizontal = 2.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = if (on) C.Gold else C.S2, contentColor = if (on) C.OnGold else C.Dim)
-                            ) { Text(label, fontSize = 13.sp) }
+                            ) { Text(label, style = T.labelSm) }
                         }
                     }
                 }
@@ -177,15 +177,15 @@ fun SettingsScreen(state: AppState) {
         }
 
         item {
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("تعديل المواقيت (دقائق)", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("قدّم أو أخّر وقت كل صلاة حسب الرؤية المحلية.", color = C.Dim, fontSize = 13.sp)
+            EtSurface {
+                Column(Modifier.padding(Space.cardH, Space.cardV), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("تعديل المواقيت (دقائق)", color = C.Tx, style = T.titleMd)
+                    Text("قدّم أو أخّر وقت كل صلاة حسب الرؤية المحلية.", color = C.Dim, style = T.labelSm)
                     PrayerEngine.prayerNames.forEachIndexed { i, name ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(name, color = C.Tx, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text(name, color = C.Tx, style = T.bodyMd, modifier = Modifier.weight(1f))
                             IconButton(onClick = { state.adjustOffset(i, -1); AdhanScheduler.scheduleNext(ctx) }) { Icon(Icons.Rounded.Remove, "إنقاص", tint = C.Gold) }
-                            Text(if (state.offsets[i] > 0) "+${state.offsets[i].arabized()}" else state.offsets[i].arabized(), color = C.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(if (state.offsets[i] > 0) "+${state.offsets[i].arabized()}" else state.offsets[i].arabized(), color = C.Gold, style = T.bodyMd, fontWeight = FontWeight.Bold)
                             IconButton(onClick = { state.adjustOffset(i, 1); AdhanScheduler.scheduleNext(ctx) }) { Icon(Icons.Rounded.Add, "زيادة", tint = C.Gold) }
                         }
                     }
@@ -195,15 +195,15 @@ fun SettingsScreen(state: AppState) {
 
         item {
             val city = state.city
-            Surface(shape = RoundedCornerShape(20.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("التقويم الهجري", color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            EtSurface {
+                Column(Modifier.padding(Space.cardH, Space.cardV), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Text("التقويم الهجري", color = C.Tx, style = T.titleMd)
                     InfoRow("طريقة الحساب", city.methodName)
                     InfoRow("تاريخ اليوم", Hijri.format(Date(), city, state.hijriOffset))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("تعديل الهجري (أيام)", color = C.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text("تعديل الهجري (أيام)", color = C.Dim, style = T.bodyMd, modifier = Modifier.weight(1f))
                         IconButton(onClick = { state.adjustHijri(-1) }, enabled = state.hijriOffset > -2) { Icon(Icons.Rounded.Remove, "يوم أقل", tint = C.Gold) }
-                        Text(if (state.hijriOffset > 0) "+${state.hijriOffset.arabized()}" else state.hijriOffset.arabized(), color = C.Tx, fontSize = 15.sp)
+                        Text(if (state.hijriOffset > 0) "+${state.hijriOffset.arabized()}" else state.hijriOffset.arabized(), color = C.Tx, style = T.bodyMd)
                         IconButton(onClick = { state.adjustHijri(1) }, enabled = state.hijriOffset < 2) { Icon(Icons.Rounded.Add, "يوم أكثر", tint = C.Gold) }
                     }
                 }
@@ -215,7 +215,7 @@ fun SettingsScreen(state: AppState) {
 @Composable
 private fun InfoRow(label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = C.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(value, color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = C.Dim, style = T.bodyMd, modifier = Modifier.weight(1f))
+        Text(value, color = C.Gold, style = T.bodyMd, fontWeight = FontWeight.SemiBold)
     }
 }

@@ -8,6 +8,8 @@ import android.hardware.SensorManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,10 +19,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -147,35 +153,100 @@ fun TasbihScreen() {
     val ctx = LocalContext.current
     val sp = remember { ctx.getSharedPreferences("etijah", Context.MODE_PRIVATE) }
     val presets = remember { AssetData.tasbih(ctx) }
-    if (presets.isEmpty()) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("تعذر تحميل بيانات السبحة.", color = C.Dim) }; return }
+    if (presets.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("تعذر تحميل بيانات السبحة.", style = T.bodyMd, color = C.OnSurfaceVariant)
+        }
+        return
+    }
     var idx by remember { mutableIntStateOf(sp.getInt("ts_idx", 0).coerceIn(0, presets.lastIndex)) }
     var count by remember { mutableIntStateOf(sp.getInt("ts_count", 0)) }
     val haptic = LocalHapticFeedback.current
     val p = presets[idx]
     fun save() { sp.edit().putInt("ts_idx", idx).putInt("ts_count", count).apply() }
 
-    Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("السبحة", color = C.Tx, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = Space.page).padding(top = Space.lg, bottom = Space.lg),
+        verticalArrangement = Arrangement.spacedBy(Space.md)
+    ) {
+        RoyalHeader(
+            title = "السبحة الإلكترونية",
+            subtitle = "${presets.size.arabized()} أذكار مأثورة بعداد تفاعلي",
+            trailing = {
+                RoyalPillButton(onClick = { count = 0; save() }) {
+                    Icon(Icons.Rounded.Refresh, null, tint = C.OnSurfaceVariant, modifier = Modifier.size(16.dp))
+                    Text("تصفير", style = T.labelSm, color = C.OnSurfaceVariant)
+                }
+            }
+        )
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
             itemsIndexed(presets) { i, t ->
                 val on = i == idx
-                Button(onClick = { idx = i; count = 0; save() }, modifier = Modifier.heightIn(min = 44.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = if (on) C.Gold else C.S1, contentColor = if (on) C.OnGold else C.Dim)) { Text(t.ar) }
+                val shape = RoundedCornerShape(Radius.full)
+                Box(
+                    Modifier
+                        .clip(shape)
+                        .background(if (on) C.SecondaryContainer.copy(alpha = 0.80f) else C.SurfaceLow.copy(alpha = 0.65f))
+                        .border(1.dp, if (on) C.Primary else C.OutlineVariant.copy(alpha = 0.70f), shape)
+                        .clickable { idx = i; count = 0; save() }
+                        .padding(horizontal = Space.md, vertical = Space.sm)
+                ) {
+                    Text(t.ar, style = T.labelLg, color = if (on) C.Primary else C.OnSurfaceVariant, maxLines = 1)
+                }
             }
         }
-        Text(p.ar, color = C.Tx, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Box(Modifier.size(240.dp).clip(CircleShape).clickable { if (count < p.n) { count++; save(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) } }, contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = 10.dp.toPx(); val tl = Offset(w / 2, w / 2); val sz = Size(size.width - w, size.height - w)
-                drawArc(Color(0x14FFFFFF), 0f, 360f, false, topLeft = tl, size = sz, style = Stroke(w, cap = StrokeCap.Round))
-                drawArc(C.Gold, -90f, 360f * (count.toFloat() / p.n), false, topLeft = tl, size = sz, style = Stroke(w, cap = StrokeCap.Round))
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("$count", color = C.Gold, fontSize = 64.sp, fontWeight = FontWeight.Bold)
-                Text("من ${p.n}", color = C.Dim, fontSize = 15.sp)
+
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = 10.dp.toPx()
+                    val tl = Offset(w / 2, w / 2)
+                    val sz = Size(size.width - w, size.height - w)
+                    drawArc(C.Track, 0f, 360f, false, topLeft = tl, size = sz, style = Stroke(w, cap = StrokeCap.Round))
+                    drawArc(C.Primary, -90f, 360f * (count.toFloat() / p.n), false, topLeft = tl, size = sz, style = Stroke(w, cap = StrokeCap.Round))
+                }
+                Box(
+                    Modifier.size(200.dp).clip(CircleShape)
+                        .background(C.SurfaceLow.copy(alpha = 0.75f))
+                        .border(1.dp, C.Primary.copy(alpha = 0.40f), CircleShape)
+                        .clickable { if (count < p.n) { count++; save(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) } },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(count.arabized(), style = T.displayLgMobile, color = C.Primary)
+                        Text("من ${p.n.arabized()}", style = T.labelSm, color = C.OnSurfaceVariant)
+                    }
+                }
             }
         }
-        OutlinedButton(onClick = { count = 0; save() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("إعادة", color = C.Gold) }
+
+        Surface(
+            shape = RoundedCornerShape(Radius.md),
+            color = C.SurfaceLow.copy(alpha = 0.65f),
+            border = BorderStroke(1.dp, C.OutlineVariant.copy(alpha = 0.70f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape)
+                            .background(C.SecondaryContainer.copy(alpha = 0.75f))
+                            .border(1.dp, C.Primary, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Rounded.WorkspacePremium, null, tint = C.Primary, modifier = Modifier.size(16.dp)) }
+                    Column {
+                        Text("مجموع التسبيحات", style = T.titleMd, color = C.OnSurface)
+                        Text("يُحفظ تلقائياً لكل ذكر", style = T.labelSm, color = C.OnSurfaceVariant)
+                    }
+                }
+                Text(count.arabized(), style = T.headlineMd, color = C.Primary)
+            }
+        }
     }
 }
 
@@ -233,48 +304,106 @@ fun QiblaScreen(state: AppState) {
     if (showCalibHelp) {
         AlertDialog(
             onDismissRequest = { showCalibHelp = false },
-            containerColor = C.S1,
-            title = { Text("معايرة البوصلة", color = C.Tx, fontWeight = FontWeight.Bold) },
+            containerColor = C.Surface,
+            title = { Text("معايرة البوصلة", style = T.headlineMd, color = C.Primary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("١. امسك الهاتف بيدك وحرّكه في الهواء على شكل علامة اللانهاية (∞) — مرّر الهاتف يمينًا ويسارًا وفوق وتحت.", color = C.Tx, fontSize = 15.sp, lineHeight = 26.sp)
-                    Text("٢. كرّر الحركة من ١٠ إلى ١٥ ثانية.", color = C.Tx, fontSize = 15.sp, lineHeight = 26.sp)
-                    Text("٣. ابتعد عن القطع المعدنية والمغناطيسات والأجهزة الكهربائية.", color = C.Tx, fontSize = 15.sp, lineHeight = 26.sp)
-                    Text("٤. ضع الهاتف على سطح مستوٍ أفقيًا وانتظر حتى تستقر دقة البوصلة.", color = C.Tx, fontSize = 15.sp, lineHeight = 26.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Text("١. امسك الهاتف بيدك وحرّكه في الهواء على شكل علامة اللانهاية (∞) — مرّر الهاتف يمينًا ويسارًا وفوق وتحت.", style = T.bodyMd, color = C.OnSurface)
+                    Text("٢. كرّر الحركة من ١٠ إلى ١٥ ثانية.", style = T.bodyMd, color = C.OnSurface)
+                    Text("٣. ابتعد عن القطع المعدنية والمغناطيسات والأجهزة الكهربائية.", style = T.bodyMd, color = C.OnSurface)
+                    Text("٤. ضع الهاتف على سطح مستوٍ أفقيًا وانتظر حتى تستقر دقة البوصلة.", style = T.bodyMd, color = C.OnSurface)
                 }
             },
-            confirmButton = { TextButton(onClick = { showCalibHelp = false }) { Text("فهمت", color = C.Gold, fontWeight = FontWeight.Bold) } }
+            confirmButton = { TextButton(onClick = { showCalibHelp = false }) { Text("فهمت", style = T.labelLg, color = C.Primary) } }
         )
     }
 
-    Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("القبلة", color = C.Tx, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
-        Text("${city.displayName} — اتجاه القبلة ${bearing.toInt().arabized()}° من الشمال", color = C.Dim, fontSize = 15.sp)
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = Space.page).padding(top = Space.lg, bottom = Space.lg),
+        verticalArrangement = Arrangement.spacedBy(Space.md)
+    ) {
+        RoyalHeader(
+            title = "اتجاه القبلة",
+            subtitle = "${city.displayName}، ${city.countryName} • ${bearing.toInt().arabized()}° من الشمال",
+            trailing = {
+                Box(
+                    Modifier.clip(RoundedCornerShape(Radius.full))
+                        .background(C.SecondaryContainer.copy(alpha = 0.75f))
+                        .border(1.dp, C.Primary.copy(alpha = 0.70f), RoundedCornerShape(Radius.full))
+                        .padding(horizontal = Space.md, vertical = Space.xs)
+                ) { Text("${bearing.toInt().arabized()}°", style = T.labelLg, color = C.Primary) }
+            }
+        )
+
         if (needsCalib) {
-            Surface(shape = RoundedCornerShape(16.dp), color = C.S2, border = BorderStroke(1.dp, C.Gold), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Warning, null, tint = C.Gold, modifier = Modifier.size(22.dp))
-                        Text("البوصلة تحتاج إلى معايرة", color = C.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Surface(
+                shape = RoundedCornerShape(Radius.md),
+                color = C.SurfaceLow.copy(alpha = 0.70f),
+                border = BorderStroke(1.dp, C.Primary.copy(alpha = 0.50f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.cardH, vertical = Space.cardV),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm)
+                ) {
+                    Icon(Icons.Rounded.Explore, null, tint = C.Primary, modifier = Modifier.size(22.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("دقة البوصلة $accuracyLabel", style = T.labelLg, color = C.OnSurface)
+                        Text("حرّك الهاتف على شكل ∞ لبضع ثوانٍ لمعايرة البوصلة.", style = T.labelSm, color = C.OnSurfaceVariant)
                     }
-                    Text("دقة البوصلة الآن: $accuracyLabel. حرّك هاتفك على شكل ∞ لبضع ثوانٍ ثم ضعه أفقيًا حتى تكون القراءة مظبوطة قبل الصلاة.", color = C.Tx, fontSize = 14.sp, lineHeight = 24.sp)
-                    OutlinedButton(onClick = { showCalibHelp = true }, modifier = Modifier.heightIn(min = 44.dp)) { Text("إرشادات المعايرة", color = C.Gold) }
+                    TextButton(onClick = { showCalibHelp = true }) { Text("معايرة", style = T.labelSm, color = C.Primary) }
                 }
             }
         }
-        Box(Modifier.size(280.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = 6.dp.toPx(); drawCircle(Color(0x14FFFFFF), radius = size.minDimension / 2 - w, style = Stroke(w))
-                val c = Offset(size.width / 2, size.height / 2)
-                rotate(bearing - heading, c) {
-                    val a = Path().apply { moveTo(c.x, c.y - size.height * 0.42f); lineTo(c.x - 22.dp.toPx(), c.y + 10.dp.toPx()); lineTo(c.x, c.y); lineTo(c.x + 22.dp.toPx(), c.y + 10.dp.toPx()); close() }
-                    drawPath(a, if (aligned) Color(0xFF7BD88F) else C.Gold)
+
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(288.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = 6.dp.toPx()
+                    drawCircle(C.OutlineVariant.copy(alpha = 0.60f), radius = size.minDimension / 2 - w, style = Stroke(w))
+                    drawCircle(C.Primary.copy(alpha = 0.25f), radius = size.minDimension / 2 - w * 4, style = Stroke(1.dp.toPx()))
                 }
-                drawCircle(C.S2, radius = 10.dp.toPx(), center = c)
+                // القرص الداخلي يدور مع الهاتف، والسهم الذهبي يشير للقبلة
+                Box(Modifier.size(224.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val c = Offset(size.width / 2, size.height / 2)
+                        rotate(bearing - heading, c) {
+                            val path = Path().apply {
+                                moveTo(c.x, c.y - size.height * 0.40f)
+                                lineTo(c.x - 22.dp.toPx(), c.y + 12.dp.toPx())
+                                lineTo(c.x, c.y)
+                                lineTo(c.x + 22.dp.toPx(), c.y + 12.dp.toPx())
+                                close()
+                            }
+                            drawPath(path, if (aligned) C.Good else C.Primary)
+                        }
+                    }
+                }
+                Box(
+                    Modifier.size(56.dp).clip(CircleShape)
+                        .background(C.SecondaryContainer)
+                        .border(1.dp, C.Primary, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) { Text("${((bearing - heading + 360) % 360).toInt().arabized()}°", style = T.labelLg, color = C.Primary) }
+                Text("ش", style = T.labelLg, color = C.Primary, modifier = Modifier.align(Alignment.TopCenter).padding(top = Space.md))
+                Text("ج", style = T.labelLg, color = C.OnSurfaceVariant, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Space.md))
+                Text("ق", style = T.labelLg, color = C.OnSurfaceVariant, modifier = Modifier.align(Alignment.CenterStart).padding(start = Space.md))
+                Text("غ", style = T.labelLg, color = C.OnSurfaceVariant, modifier = Modifier.align(Alignment.CenterEnd).padding(end = Space.md))
             }
         }
-        Text(if (!hasSensor) "مستشعر البوصلة غير متاح على هذا الجهاز" else if (aligned) "أنت تواجه القبلة الآن" else "لف الهاتف حتى يتجه السهم للأعلى", color = if (aligned) Color(0xFF7BD88F) else C.Dim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        if (hasSensor && !needsCalib) Text("البوصلة معايرة بدقة عالية", color = Color(0xFF7BD88F), fontSize = 13.sp)
+
+        Text(
+            when {
+                !hasSensor -> "مستشعر البوصلة غير متاح على هذا الجهاز"
+                aligned -> "أنت تواجه القبلة الآن"
+                else -> "لف الهاتف حتى يتجه السهم للأعلى"
+            },
+            style = T.titleMd,
+            color = if (aligned) C.Good else C.OnSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -287,22 +416,50 @@ fun MoreScreen(state: AppState) {
         "qibla" -> QiblaScreen(state)
         "calendar" -> CalendarScreen(state)
         "adhan" -> SettingsScreen(state)
-        else -> LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("المزيد", color = C.Tx, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
-            val entries: List<Triple<String, String, ImageVector>> = listOf(
-                Triple("adhan", "إعدادات الأذان والموقع", Icons.Rounded.Settings),
-                Triple("calendar", "التقويم الهجري", Icons.Rounded.CalendarMonth),
-                Triple("tasbih", "السبحة", Icons.Rounded.Star),
-                Triple("qibla", "اتجاه القبلة", Icons.Rounded.Explore)
+        else -> LazyColumn(
+            contentPadding = PaddingValues(start = Space.page, end = Space.page, top = Space.lg, bottom = Space.xl),
+            verticalArrangement = Arrangement.spacedBy(Space.sm)
+        ) {
+            item {
+                Column(Modifier.padding(bottom = Space.xs)) {
+                    Text("المزيد", style = T.headlineLg, color = C.Primary)
+                    Text("أدواتك اليومية وإعدادات الأذان والتقويم", style = T.bodyMd, color = C.OnSurfaceVariant)
+                }
+            }
+            val entries: List<Quad> = listOf(
+                Quad("adhan", "إعدادات الأذان والموقع", "صوت المؤذن، التذكير، وتعديل المواقيت", Icons.Rounded.Tune),
+                Quad("calendar", "التقويم الهجري", "الأشهر والمناسبات الإسلامية", Icons.Rounded.CalendarMonth),
+                Quad("tasbih", "السبحة الإلكترونية", "عداد تفاعلي للأذكار المأثورة", Icons.Rounded.Star),
+                Quad("qibla", "اتجاه القبلة", "بوصلة نحو الكعبة من موقعك", Icons.Rounded.Explore)
             )
-            itemsIndexed(entries) { _, (key, label, icon) ->
-                EhCard(Modifier.clickable { page = key }) {
-                    Row(Modifier.padding(horizontal = 16.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Icon(icon, null, tint = C.Gold)
-                        Text(label, color = C.Tx, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            itemsIndexed(entries) { _, e ->
+                Surface(
+                    shape = RoundedCornerShape(Radius.md),
+                    color = C.SurfaceLow.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, C.OutlineVariant.copy(alpha = 0.70f)),
+                    modifier = Modifier.fillMaxWidth().clickable { page = e.key }
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.md)
+                    ) {
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape)
+                                .background(C.SecondaryContainer.copy(alpha = 0.75f))
+                                .border(1.dp, C.Primary, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) { Icon(e.icon, null, tint = C.Primary, modifier = Modifier.size(20.dp)) }
+                        Column(Modifier.weight(1f)) {
+                            Text(e.title, style = T.titleMd, color = C.OnSurface)
+                            Text(e.subtitle, style = T.labelSm, color = C.OnSurfaceVariant)
+                        }
+                        Icon(Icons.Rounded.ChevronLeft, null, tint = C.Primary, modifier = Modifier.size(16.dp))
                     }
                 }
             }
         }
     }
 }
+
+private data class Quad(val key: String, val title: String, val subtitle: String, val icon: ImageVector)
