@@ -11,10 +11,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Favorite
@@ -24,6 +36,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -46,23 +59,6 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { EtijahApp() }
             }
         }
-    }
-}
-
-@Composable
-private fun GlowBackground() {
-    val g1 = C.Gold
-    val g2 = C.Blob2
-    val g3 = C.Blob3
-    Canvas(Modifier.fillMaxSize()) {
-        val r = size.width * 0.85f
-        fun blob(c: Color, x: Float, y: Float) = drawCircle(
-            brush = Brush.radialGradient(listOf(c.copy(alpha = 0.40f), Color.Transparent), center = Offset(size.width * x, size.height * y), radius = r),
-            radius = r, center = Offset(size.width * x, size.height * y)
-        )
-        blob(g1, 0.90f, 0.06f)
-        blob(g2, 0.05f, 0.45f)
-        blob(g3, 0.85f, 0.95f)
     }
 }
 
@@ -100,28 +96,10 @@ fun EtijahApp() {
     }
 
     Box(Modifier.fillMaxSize().background(C.Bg)) {
-        GlowBackground()
+        MihrabBackdrop()
         Scaffold(
             containerColor = Color.Transparent,
-            bottomBar = {
-                NavigationBar(containerColor = C.S1) {
-                    listOf(
-                        Icons.Rounded.Home to "الرئيسية",
-                        Icons.Rounded.MenuBook to "القرآن",
-                        Icons.Rounded.Favorite to "الأذكار",
-                        Icons.Rounded.Apps to "المزيد"
-                    ).forEachIndexed { i, (icon, label) ->
-                        NavigationBarItem(
-                            selected = tab == i, onClick = { tab = i },
-                            icon = { Icon(icon, label) }, label = { Text(label, fontSize = 12.sp, maxLines = 1) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = C.Gold, selectedTextColor = C.Gold, indicatorColor = C.S2,
-                                unselectedIconColor = C.Dim, unselectedTextColor = C.Dim
-                            )
-                        )
-                    }
-                }
-            }
+            bottomBar = { RoyalBottomNav(tab) { tab = it } }
         ) { pad: PaddingValues ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 when (tab) {
@@ -153,4 +131,48 @@ private fun pickNearest(ctx: android.content.Context, state: AppState) {
             AdhanScheduler.scheduleNext(ctx)
         }
     } catch (_: Exception) { }
+}
+
+/** شريط التنقل السفلي: أربع تبويبات، المختارة داخل حبة زمردية بحد ذهبي */
+@Composable
+private fun RoyalBottomNav(tab: Int, onTab: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(C.SurfaceLowest)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(C.OutlineVariant))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = Space.xs),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs)
+        ) {
+            listOf(
+                Triple(Icons.Rounded.Home, "الرئيسية", 0),
+                Triple(Icons.Rounded.MenuBook, "القرآن", 1),
+                Triple(Icons.Rounded.Favorite, "الأذكار", 2),
+                Triple(Icons.Rounded.Apps, "المزيد", 3)
+            ).forEach { (icon, label, i) ->
+                val selected = tab == i
+                val shape = RoundedCornerShape(Radius.card)
+                Column(
+                    Modifier.weight(1f)
+                        .clip(shape)
+                        .background(if (selected) C.SecondaryContainer else Color.Transparent)
+                        .then(if (selected) Modifier.border(1.dp, C.OutlineVariant, shape) else Modifier)
+                        .clickable { onTab(i) }
+                        .padding(vertical = Space.xs, horizontal = Space.xxs)
+                        .heightIn(min = Space.touch),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        icon, contentDescription = label,
+                        tint = if (selected) C.Primary else C.OnSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.height(Space.xxs))
+                    Text(
+                        label, style = T.labelSm,
+                        color = if (selected) C.Primary else C.OnSurfaceVariant, maxLines = 1
+                    )
+                }
+            }
+        }
+    }
 }
