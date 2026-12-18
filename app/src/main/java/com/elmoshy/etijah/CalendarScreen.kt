@@ -83,13 +83,24 @@ fun CalendarScreen(state: AppState) {
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton48(onClick = { monthOffset-- }) { Icon(Icons.Rounded.ChevronRight, "الشهر السابق", tint = C.Primary, modifier = Modifier.size(18.dp)) }
-                    Text(title, style = T.titleMd, color = C.OnSurface, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(title, style = T.titleMd, color = C.OnSurface)
+                        Text(
+                            if (hijriMode) SimpleDateFormat("MMMM yyyy", Locale("ar")).format(base)
+                            else "${Hijri.months.getOrElse(h.month - 1) { "" }} ${h.year.arabized()} هـ",
+                            style = T.labelSm, color = C.OnSurfaceVariant
+                        )
+                    }
                     IconButton48(onClick = { monthOffset++ }) { Icon(Icons.Rounded.ChevronLeft, "الشهر التالي", tint = C.Primary, modifier = Modifier.size(18.dp)) }
                 }
 
-                Row(Modifier.fillMaxWidth()) {
-                    listOf("أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت").forEach { d ->
-                        Text(d, style = T.labelSm, color = C.OnSurfaceVariant, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    listOf("ح", "ن", "ث", "ر", "خ", "ج", "س").forEachIndexed { i, d ->
+                        Text(
+                            d, style = T.labelSm,
+                            color = if (i == 5) C.Primary else C.OnSurfaceVariant,
+                            modifier = Modifier.weight(1f), textAlign = TextAlign.Center
+                        )
                     }
                 }
 
@@ -110,16 +121,16 @@ fun CalendarScreen(state: AppState) {
                                 val hd = cellCal?.let { Hijri.of(it.time, city, state.hijriOffset) }
                                 val selected = cellCal != null && selectedDay != null && isSameDay(cellCal.time, selectedDay!!)
                                 Box(
-                                    Modifier.weight(1f).heightIn(min = Space.touch)
-                                        .clip(RoundedCornerShape(Radius.sm))
+                                    Modifier.weight(1f).height(Space.touch)
+                                        .clip(RoundedCornerShape(Radius.card))
                                         .background(
                                             when {
                                                 isToday -> C.Primary
                                                 selected -> C.SecondaryContainer
-                                                else -> androidx.compose.ui.graphics.Color.Transparent
+                                                else -> C.SurfaceHigh.copy(alpha = 0.40f)
                                             }
                                         )
-                                        .then(if (selected && !isToday) Modifier.border(1.dp, C.Primary, RoundedCornerShape(Radius.sm)) else Modifier)
+                                        .then(if (selected && !isToday) Modifier.border(1.dp, C.Primary, RoundedCornerShape(Radius.card)) else Modifier)
                                         .clickable(enabled = day != null) { if (cellCal != null) selectedDay = cellCal.time },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -133,12 +144,17 @@ fun CalendarScreen(state: AppState) {
                                             Text(
                                                 (if (hijriMode) day else hd.day).arabized(),
                                                 style = T.labelSm,
-                                                color = if (isToday) C.OnPrimary else C.OnSurfaceVariant
+                                                color = (if (isToday) C.OnPrimary else C.OnSurfaceVariant).copy(
+                                                    alpha = if (isToday) 1f else 0.70f
+                                                )
                                             )
-                                            if (Hijri.eventsOf(hd.month, hd.day).isNotEmpty()) {
-                                                Spacer(Modifier.height(2.dp))
-                                                Box(Modifier.size(4.dp).clip(CircleShape).background(if (isToday) C.OnPrimary else C.Primary))
-                                            }
+                                        }
+                                        if (Hijri.eventsOf(hd.month, hd.day).isNotEmpty()) {
+                                            Box(
+                                                Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp)
+                                                    .size(6.dp).clip(CircleShape)
+                                                    .background(if (isToday) C.OnPrimary else C.Primary)
+                                            )
                                         }
                                     }
                                 }
