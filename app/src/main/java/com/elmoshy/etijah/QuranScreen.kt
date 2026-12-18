@@ -9,38 +9,53 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 private data class Reciter(val id: String, val name: String, val server: String)
 private val reciters = listOf(
@@ -111,89 +126,216 @@ fun QuranScreen(state: AppState, hub: PlayerHub) {
         return
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Text("القرآن الكريم", color = C.Tx, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(20.dp, 8.dp, 20.dp, 4.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("السور", "الأجزاء", "التلاوة").forEachIndexed { i, label ->
-                val on = mode == i
-                Button(onClick = { mode = i }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = if (on) C.Gold else C.S1, contentColor = if (on) C.OnGold else C.Dim)) { Text(label) }
+    Column(Modifier.fillMaxSize().padding(horizontal = Space.page).padding(top = Space.lg)) {
+        // العنوان + عدد السور والأجزاء
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("القرآن الكريم", style = T.headlineLg, color = C.Primary)
+            Surface(
+                shape = RoundedCornerShape(Radius.full),
+                color = C.SurfaceLow.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, C.OutlineVariant.copy(alpha = 0.70f))
+            ) {
+                Text(
+                    "${QuranData.surahs.size.arabized()} سورة • ${QuranData.juzs.size.arabized()} جزءاً",
+                    style = T.labelSm, color = C.OnSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs)
+                )
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(Space.md))
+
+        // تبويبات: السور | الأجزاء | التلاوة
+        Surface(
+            shape = RoundedCornerShape(Radius.card),
+            color = C.SurfaceLow.copy(alpha = 0.65f),
+            border = BorderStroke(1.dp, C.OutlineVariant.copy(alpha = 0.70f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.fillMaxWidth().padding(Space.xs), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                listOf("السور", "الأجزاء", "التلاوة").forEachIndexed { i, label ->
+                    val on = mode == i
+                    Box(
+                        Modifier.weight(1f)
+                            .clip(RoundedCornerShape(Radius.sm))
+                            .background(if (on) C.Primary else Color.Transparent)
+                            .clickable { mode = i }
+                            .heightIn(min = Space.touch)
+                            .padding(vertical = Space.sm),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label, style = T.labelLg,
+                            color = if (on) C.OnPrimary else C.OnSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(Space.md))
+
         when (mode) {
-            0 -> {
-                val last = state.lastSurah
-                val meta = QuranData.surahs.firstOrNull { it.n == last }
-                if (meta != null) {
-                    Surface(shape = RoundedCornerShape(16.dp), color = C.S2, border = BorderStroke(1.dp, C.Gold), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).clickable { openedFromContinue = true; openSurah = last }) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Bookmark, null, tint = C.Gold)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("متابعة القراءة", color = C.Gold, fontWeight = FontWeight.Bold)
-                                Text("سورة ${meta.name} — آية ${state.lastAyah.arabized()}", color = C.Tx, fontSize = 14.sp)
-                            }
-                            Icon(Icons.Rounded.ChevronLeft, null, tint = C.Gold)
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                val bm = state.quranBookmark.split(":").mapNotNull { it.toIntOrNull() }
-                if (bm.size == 2 && bm[0] in 1..114 && bm[1] >= 1 && !(bm[0] == state.lastSurah && bm[1] == state.lastAyah)) {
-                    val bmMeta = QuranData.surahs.firstOrNull { it.n == bm[0] }
-                    if (bmMeta != null) {
-                        Surface(shape = RoundedCornerShape(16.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).clickable { openedFromContinue = false; openAyah = bm[1]; openSurah = bm[0] }) {
-                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Bookmark, null, tint = C.Dim)
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text("علامتي المرجعية", color = C.Tx, fontWeight = FontWeight.Bold)
-                                    Text("سورة ${bmMeta.name} — آية ${bm[1].arabized()}", color = C.Dim, fontSize = 14.sp)
-                                }
-                                Icon(Icons.Rounded.ChevronLeft, null, tint = C.Dim)
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-                }
-                OutlinedTextField(value = query, onValueChange = { query = it }, placeholder = { Text("ابحث عن سورة", color = C.Dim) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = C.Tx, unfocusedTextColor = C.Tx, focusedBorderColor = C.Gold, unfocusedBorderColor = C.Edge), singleLine = true)
-                val list = QuranData.surahs.filter { query.isBlank() || it.name.contains(query.trim()) || it.n.toString() == query.trim() || it.n.arabized() == query.trim() }
-                LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(list) { s ->
-                        Surface(shape = RoundedCornerShape(16.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { openedFromContinue = false; openAyah = 1; openSurah = s.n }) {
-                            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                                    Surface(shape = CircleShape, color = C.S2, modifier = Modifier.size(42.dp)) {}
-                                    Text(s.n.arabized(), color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(s.name, color = C.Tx, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${s.type} • ${s.ayahs.arabized()} آية", color = C.Dim, fontSize = 12.sp)
-                                }
-                                if (s.n == state.lastSurah) Icon(Icons.Rounded.Bookmark, null, tint = C.Gold, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                }
+            0 -> QuranSurahIndex(state, query, { query = it }) { n, ayah, fromContinue ->
+                openedFromContinue = fromContinue; openAyah = ayah; openSurah = n
             }
-            1 -> LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(QuranData.juzs) { j ->
-                    val start = juzStarts.getOrElse(j.n - 1) { 1 to 1 }
-                    Surface(shape = RoundedCornerShape(16.dp), color = C.S1, border = BorderStroke(1.dp, C.Edge), modifier = Modifier.fillMaxWidth().clickable { openedFromContinue = false; openAyah = start.second; openSurah = start.first }) {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(j.name, color = C.Tx, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                Text(j.surahs, color = C.Dim, fontSize = 13.sp)
-                            }
-                            Icon(Icons.Rounded.ChevronLeft, null, tint = C.Gold)
-                        }
-                    }
-                }
-            }
+            1 -> QuranJuzIndex { n, ayah -> openedFromContinue = false; openAyah = ayah; openSurah = n }
             else -> QuranAudio(state, hub)
+        }
+    }
+}
+
+/** قائمة السور: متابعة القراءة، العلامة المرجعية، البحث، ثم السور */
+@Composable
+private fun QuranSurahIndex(state: AppState, query: String, onQuery: (String) -> Unit, onOpen: (Int, Int, Boolean) -> Unit) {
+    val last = state.lastSurah
+    val meta = QuranData.surahs.firstOrNull { it.n == last }
+    val bm = state.quranBookmark.split(":").mapNotNull { it.toIntOrNull() }
+    val bmMeta = if (bm.size == 2 && bm[0] in 1..114 && bm[1] >= 1) QuranData.surahs.firstOrNull { it.n == bm[0] } else null
+
+    LazyColumn(contentPadding = PaddingValues(bottom = Space.xl), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        if (meta != null) item {
+            // متابعة القراءة
+            Surface(
+                shape = RoundedCornerShape(Radius.card),
+                color = C.SecondaryContainer.copy(alpha = 0.75f),
+                border = BorderStroke(1.dp, C.Primary),
+                modifier = Modifier.fillMaxWidth().clickable { onOpen(last, state.lastAyah, true) }
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.cardH, vertical = Space.cardV),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(C.Primary),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Rounded.Bookmark, null, tint = C.OnPrimary, modifier = Modifier.size(16.dp)) }
+                    Spacer(Modifier.width(Space.md))
+                    Column(Modifier.weight(1f)) {
+                        Text("متابعة القراءة", style = T.labelSm, color = C.OnSurfaceVariant)
+                        Text("سورة ${meta.name} — آية ${state.lastAyah.arabized()}", style = T.titleMd, color = C.OnSurface)
+                    }
+                    Icon(Icons.Rounded.ChevronLeft, null, tint = C.Primary, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        if (bmMeta != null && bm.size == 2 && !(bm[0] == last && bm[1] == state.lastAyah)) item {
+            // العلامة المرجعية
+            Surface(
+                shape = RoundedCornerShape(Radius.card),
+                color = C.SurfaceLow.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, C.OutlineVariant.copy(alpha = 0.70f)),
+                modifier = Modifier.fillMaxWidth().clickable { onOpen(bm[0], bm[1], false) }
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.cardH, vertical = Space.cardV),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Star, null, tint = C.Primary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(Space.sm))
+                    Text(
+                        "علامتي المرجعية: سورة ${bmMeta.name} — آية ${bm[1].arabized()}",
+                        style = T.bodyMd, color = C.OnSurface, modifier = Modifier.weight(1f)
+                    )
+                    Icon(Icons.Rounded.ChevronLeft, null, tint = C.OnSurfaceVariant, modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+        item {
+            // البحث
+            Surface(
+                shape = RoundedCornerShape(Radius.card),
+                color = C.SurfaceLow.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, C.OutlineVariant.copy(alpha = 0.70f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = Space.touch).padding(horizontal = Space.md),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Search, null, tint = C.OnSurfaceVariant, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(Space.sm))
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQuery,
+                        singleLine = true,
+                        textStyle = T.bodyMd.copy(color = C.OnSurface),
+                        cursorBrush = SolidColor(C.Primary),
+                        modifier = Modifier.weight(1f),
+                        decorationBox = { inner ->
+                            Box {
+                                if (query.isEmpty()) Text("ابحث عن سورة بالاسم أو الرقم...", style = T.bodyMd, color = C.OnSurfaceVariant)
+                                inner()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+        val list = QuranData.surahs.filter {
+            query.isBlank() || it.name.contains(query.trim()) || it.n.toString() == query.trim() || it.n.arabized() == query.trim()
+        }
+        items(list) { s ->
+            val isLast = s.n == state.lastSurah
+            Surface(
+                shape = RoundedCornerShape(Radius.card),
+                color = if (isLast) C.SecondaryContainer.copy(alpha = 0.65f) else C.SurfaceLow.copy(alpha = 0.60f),
+                border = BorderStroke(1.dp, if (isLast) C.Primary.copy(alpha = 0.80f) else C.OutlineVariant.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth().clickable { onOpen(s.n, 1, false) }
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.cardH, vertical = Space.cardV),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape)
+                            .background(if (isLast) C.Primary else C.Surface.copy(alpha = 0.80f))
+                            .border(1.dp, C.Primary, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            s.n.arabized(),
+                            style = T.titleMd,
+                            color = if (isLast) C.OnPrimary else C.Primary
+                        )
+                    }
+                    Spacer(Modifier.width(Space.md))
+                    Column(Modifier.weight(1f)) {
+                        Text(s.name, style = T.quranMd, color = C.OnSurface, maxLines = 1)
+                        Text(
+                            "${s.type} • ${s.ayahs.arabized()} آية" + if (isLast) " • آخر قراءة" else "",
+                            style = T.labelSm, color = if (isLast) C.Primary else C.OnSurfaceVariant
+                        )
+                    }
+                    if (isLast) Icon(Icons.Rounded.Bookmark, null, tint = C.Primary, modifier = Modifier.size(16.dp))
+                    else Icon(Icons.Rounded.ChevronLeft, null, tint = C.OnSurfaceVariant, modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+    }
+}
+
+/** قائمة الأجزاء */
+@Composable
+private fun QuranJuzIndex(onOpen: (Int, Int) -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(bottom = Space.xl), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        items(QuranData.juzs) { j ->
+            val start = juzStarts.getOrElse(j.n - 1) { 1 to 1 }
+            Surface(
+                shape = RoundedCornerShape(Radius.card),
+                color = C.SurfaceLow.copy(alpha = 0.60f),
+                border = BorderStroke(1.dp, C.OutlineVariant.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth().clickable { onOpen(start.first, start.second) }
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.cardH, vertical = Space.cardV),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(j.name, style = T.titleMd, color = C.OnSurface)
+                        Text(j.surahs, style = T.labelSm, color = C.OnSurfaceVariant)
+                    }
+                    Icon(Icons.Rounded.ChevronLeft, null, tint = C.Primary, modifier = Modifier.size(16.dp))
+                }
+            }
         }
     }
 }
